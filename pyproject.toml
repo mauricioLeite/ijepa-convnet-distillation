@@ -1,0 +1,23 @@
+[project]
+name = "mc809-comp-distribuida"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "torch>=2.9",
+    "torchvision>=0.24"
+]
+
+# torch/torchvision vem do indice CUDA 13.0 do PyTorch; o resto continua no PyPI
+[tool.uv.sources]
+torch = { index = "pytorch-cu130" }
+torchvision = { index = "pytorch-cu130" }
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
