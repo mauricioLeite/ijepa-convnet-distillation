@@ -1,5 +1,5 @@
 [project]
-name = "mc809-comp-distribuida"
+name = "mc433-Projeto_Final"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
@@ -9,7 +9,11 @@ dependencies = [
     "pandas",
     "matplotlib",
     "torch>=2.9",
-    "torchvision>=0.24"
+    "torchvision>=0.24",
+    "transformers",
+    "ipykernel",
+    "scikit-learn",
+    "lightly"
 ]
 
 # torch/torchvision vem do indice CUDA 13.0 do PyTorch; o resto continua no PyPI
