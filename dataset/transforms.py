@@ -5,7 +5,7 @@ STUDENT_SIZE = 96  # Upsampling da resolução nativa do EuroSAT (64x64)
 
 # Uma única fonte de hiperparâmetros para B e C: o roteiro exige a mesma augmentation nas duas linhas.
 # Defaults do VICReg, exceto:
-#   - input_size=64 e min_scale=0.2: imagens pequenas, recortes de 8% ficariam sem conteúdo (Seção 4.3);
+#   - input_size=96 e min_scale=0.15: imagens pequenas, recortes de 8% ficariam sem conteúdo (Seção 4.3);
 #   - flip vertical e rotações de 90°: imagens de satélite não têm orientação canônica.
 VICREG_KWARGS = dict(
     input_size=STUDENT_SIZE,
@@ -33,4 +33,5 @@ def eval_transform():
         T.Resize(STUDENT_SIZE),
         T.CenterCrop(STUDENT_SIZE),
         T.ToTensor(),
+        T.Normalize((0.485, 0.456, 0.406), (0.229, 0.224, 0.225)),
     ])
