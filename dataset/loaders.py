@@ -1,4 +1,4 @@
-from dataset.transforms import train_transform_standalone_student, train_transform_for_distillation, eval_transform
+from dataset.transforms import eval_transform
 from torchvision.datasets import EuroSAT
 from dataset.splits import load_splits
 from torch.utils.data import Dataset, DataLoader, Subset
@@ -35,11 +35,38 @@ def non_supervised_loader(transform, batch_size:int=256, seed:int=0, num_workers
     Returns:
         DataLoader: Um DataLoader para o conjunto de dados EuroSAT sem rótulos.
     """
-    splits, _ = load_splits() # Subsets não utilizados, apenas as definições de splits de treinamento e validação
+    if num_workers == 0:
+        raise ValueError("num_workers não pode ser 0 para que a seed funcione corretamente. Use num_workers=1 ou mais.")
+
+    splits, _ = load_splits() # Subsets não serão utilizados, apenas as definições de splits de treinamento
     base = EuroSAT(root="data", download=True, transform=transform)
     dataset = Unlabeled(Subset(base, splits['train']))
     return DataLoader(
         dataset=dataset, batch_size=batch_size, shuffle=True, drop_last=True, # drop_last é útil pois VICReg calcula variância e covariância dentro do batch
         num_workers=num_workers, pin_memory=True, persistent_workers=num_workers>0,
         generator=torch.Generator().manual_seed(seed)
+    )
+
+
+def supervised_loader(split: SPLITS, batch_size:int=256, num_workers:int=4):
+    """
+    Cria um DataLoader para o conjunto de dados EuroSAT com rótulos (supervisionado).
+
+    Args:
+        split (SPLITS): O split do conjunto de dados a ser carregado ('train', 'val' ou 'test').
+        batch_size (int): Tamanho do batch.
+        num_workers (int): Número de workers para carregamento paralelo.
+
+    Returns:
+        DataLoader: Um DataLoader para o conjunto de dados EuroSAT com rótulos.
+    """
+    splits, _ = load_splits()
+    if num_workers == 0:
+        raise ValueError("num_workers não pode ser 0 para que a seed funcione corretamente. Use num_workers=1 ou mais.")
+
+    base = EuroSAT(root="data", download=True, transform=eval_transform())
+    dataset = Subset(base, splits[split])
+    return DataLoader(
+        dataset=dataset, batch_size=batch_size, shuffle=False, drop_last=False,
+        num_workers=num_workers, pin_memory=True
     )
