@@ -1,0 +1,29 @@
+name: mo433
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        USER_UID: ${LOCAL_UID:-1000}
+        USER_GID: ${LOCAL_GID:-1000}
+    init: true
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - model-cache:/home/vscode/.cache
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    shm_size: ${SHM_SIZE:-2gb}
+    stdin_open: true
+    tty: true
+
+volumes:
+  model-cache:
