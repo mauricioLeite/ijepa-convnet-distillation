@@ -3,8 +3,7 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 from torchvision.datasets import EuroSAT
 
-FRACS = (0.01, 0.10, 0.50, 1.00)
-N_DRAWS = 3
+from protocol import FRACS, N_DRAWS
 
 
 def make_train_val_test_split(n_samples, targets, test_size: float = 0.2, val_size: float = 0.15,
@@ -59,7 +58,3 @@ def load_splits(path="artifacts/splits.npz"):
     splits = {k: data[k] for k in ("train", "val", "test")}
     subsets = {k: data[k] for k in data.files if k.startswith("frac")}
     return splits, subsets
-
-
-if __name__ == "__main__":
-    build_splits()
