@@ -13,6 +13,7 @@ features/
 results/
 artifacts/inits/*.pt
 *.pt
+_superseded/
 
 # Saídas locais
 .pytest_cache/
