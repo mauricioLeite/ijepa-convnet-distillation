@@ -7,3 +7,16 @@ __pycache__/
 .ipynb_checkpoints/
 .cache/
 .env
+
+# Artefatos pesados e regeneráveis
+features/
+results/
+artifacts/views/
+artifacts/inits/*.pt
+*.pt
+runs/
+
+# Saídas locais
+.pytest_cache/
+*.log
+nohup.out

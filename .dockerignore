@@ -8,3 +8,13 @@ __pycache__
 .env.*
 data
 *_dataset
+
+# Montados pelo docker-compose.yml; não precisam ir para a imagem
+features
+results
+runs
+*.pt
+bibliography
+docs
+.pytest_cache
+.superpowers
