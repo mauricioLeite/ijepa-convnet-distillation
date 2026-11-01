@@ -9,7 +9,7 @@ import evaluation.features as F
 from dataset.splits import load_splits
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ["make_fixed_indices", "fetch_teacher", "save_inits", "extract", "probe", "diagnose", "compare_teacher_norm"]   # cada etapa acrescenta os seus
+SCRIPTS = ["make_fixed_indices", "fetch_teacher", "save_inits", "extract", "probe", "diagnose", "compare_teacher_norm", "benchmark", "train", "resume"]   # cada etapa acrescenta os seus
 
 
 @pytest.mark.parametrize("name", SCRIPTS)
@@ -232,3 +232,116 @@ def test_compare_teacher_norm_logs_written_splits(tmp_path, monkeypatch, capsys)
     d = lambda n: str(tmp_path / "features" / n)
     assert last["outputs"] == [d("teacher_imagenet") + f"/{s}.{e}" for s in ("train", "val") for e in ("npz", "json")] + \
                               [d("teacher_half") + f"/train.{e}" for e in ("npz", "json")]
+
+
+def test_benchmark_inference_smoke_cpu(tmp_path, run_script):
+    r = run_script("benchmark", "--what", "inference", "--encoders", "random_small", "--batch", "2",
+                   "--warmup", "0", "--iters", "1", "--device", "cpu", "--out-dir", tmp_path)
+    assert r.returncode == 0, r.stderr
+    (out,) = tmp_path.glob("inference_*.json")
+    saved = json.loads(out.read_text())
+    assert saved["args"] == {"encoders": ["random_small"], "batch": 2, "warmup": 0, "iters": 1}
+    res = saved["random_small"]
+    assert res["params"] == 1_226_400 and res["flops"] > 0 and res["num_features"] == 256
+    assert _log_rows(run_script)[-1]["outputs"] == [str(out)]
+
+
+def test_benchmark_reuses_the_training_step():
+    src = (ROOT / "scripts" / "benchmark.py").read_text()
+    assert "train_step" in src and ".backward(" not in src and ".step()" not in src
+
+
+def test_benchmark_argument_errors(tmp_path, run_script):
+    assert run_script("benchmark", "--what", "inference", "--out-dir", tmp_path).returncode == 2   # falta --encoders
+    assert run_script("benchmark", "--what", "train", "--out-dir", tmp_path).returncode == 2       # falta --size
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.gpu
+@pytest.mark.data
+@pytest.mark.slow
+def test_benchmark_train_costs_on_gpu(tmp_path, run_script):
+    r = run_script("benchmark", "--what", "train", "--size", "small", "--steps", "2", "--out-dir", tmp_path)
+    assert r.returncode == 0, r.stderr
+    (out,) = tmp_path.glob("train_small_u100_*.json")
+    res = json.loads(out.read_text())
+    for key in ("loader_only_img_s", "vicreg_step_ms", "vicreg_peak_mb", "teacher_fwd_img_s", "teacher_peak_mb",
+                "distill_step_ms", "distill_peak_mb", "extract_img_s", "probe_knn_s", "env", "steps_per_epoch"):
+        assert key in res
+    assert res["distill_step_ms"] > res["vicreg_step_ms"] > 0
+
+
+# --- train.py e resume.py: caminhos de recusa (nenhum treino real) ---
+
+def _train_args(tmp_path, *extra):
+    return ("--method", "vicreg", "--size", "small", "--seed", "0", "--out-root", tmp_path, *extra)
+
+
+def _make_run(tmp_path, finished):
+    from training.config import TrainArgs
+    from training.run_dir import create_run, save_final
+    d = create_run(TrainArgs(method="vicreg", size="small", seed=0, out_root=str(tmp_path)))
+    if finished:
+        save_final(d, {"backbone": {}})
+    return d
+
+
+def _snapshot(path):
+    return {p.name: p.read_bytes() for p in path.iterdir()}
+
+
+def test_resume_accepts_only_the_run_dir(tmp_path, run_script):
+    assert run_script("resume", tmp_path, "--lr", "1e-4").returncode == 2
+    assert run_script("resume").returncode == 2
+
+
+def test_resume_refuses_finished_run(tmp_path, run_script):
+    d = _make_run(tmp_path, finished=True)
+    before = _snapshot(d)
+    r = run_script("resume", d)
+    assert r.returncode == 3 and "final.pt" in r.stdout
+    assert _snapshot(d) == before
+    assert _log_rows(run_script)[-1]["command"] == "resume" and _log_rows(run_script)[-1]["status"] == "skipped"
+
+
+def test_resume_refuses_folder_that_is_not_a_run(tmp_path, run_script):
+    r = run_script("resume", tmp_path)
+    assert r.returncode == 1 and "config.json" in r.stderr
+    assert _log_rows(run_script)[-1]["status"] == "failed"
+
+
+def test_train_exits_3_when_same_config_already_finished(tmp_path, run_script):
+    d = _make_run(tmp_path, finished=True)
+    before = _snapshot(d)
+    r = run_script("train", *_train_args(tmp_path))
+    assert r.returncode == 3 and f"já concluído: {d.name}" in r.stdout
+    assert [p.name for p in tmp_path.iterdir()] == [d.name] and _snapshot(d) == before
+    assert _log_rows(run_script)[-1]["command"] == "train" and _log_rows(run_script)[-1]["status"] == "skipped"
+
+
+def test_train_exits_1_with_resume_command_when_unfinished_exists(tmp_path, run_script):
+    d = _make_run(tmp_path, finished=False)
+    r = run_script("train", *_train_args(tmp_path))
+    assert r.returncode == 1 and f"python scripts/resume.py {d}" in r.stderr
+    assert [p.name for p in tmp_path.iterdir()] == [d.name]
+    last = _log_rows(run_script)[-1]
+    assert last["status"] == "failed" and "resume.py" in last["error"]
+
+
+def test_train_argument_errors(tmp_path, run_script):
+    assert run_script("train", "--method", "vicreg", "--size", "small").returncode == 2        # falta --seed
+    assert run_script("train", *_train_args(tmp_path, "--tag", "a_b")).returncode == 2        # tag inválida
+    assert run_script("train", *_train_args(tmp_path, "--unlabeled-frac", "0.3")).returncode == 2
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_train_rejects_invalid_numeric_values_before_creating_a_run(tmp_path, run_script):
+    r = run_script("train", *_train_args(tmp_path, "--num-workers", "0"))
+    assert r.returncode == 2 and "num_workers" in r.stderr
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_train_and_resume_have_no_method_branch_or_extra_arguments():
+    train, resume = (ROOT / "scripts" / f"{n}.py" for n in ("train", "resume"))
+    assert "vicreg.build" not in train.read_text() and "distill.build" not in train.read_text()
+    assert resume.read_text().count("add_argument") == 1
