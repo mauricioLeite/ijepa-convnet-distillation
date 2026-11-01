@@ -1,6 +1,6 @@
 from dataset.transforms import eval_transform
 from torchvision.datasets import EuroSAT
-from dataset.splits import load_splits
+from dataset.splits import load_splits, unlabeled_indices
 from torch.utils.data import Dataset, DataLoader, Subset
 import torch
 from typing import Literal
@@ -22,7 +22,7 @@ class Unlabeled(Dataset):
         return self.base[idx][0]  # Retorna apenas a imagem, descartando o rótulo
 
 
-def non_supervised_loader(transform, batch_size:int=256, seed:int=0, num_workers:int=4):
+def non_supervised_loader(transform, batch_size:int=256, seed:int=0, num_workers:int=4, unlabeled_frac:float=1.0):
     """
     Cria um DataLoader para o conjunto de dados EuroSAT sem rótulos (não supervisionado).
 
@@ -31,6 +31,7 @@ def non_supervised_loader(transform, batch_size:int=256, seed:int=0, num_workers
         batch_size (int): Tamanho do batch.
         seed (int): Semente para reprodutibilidade.
         num_workers (int): Número de workers para carregamento paralelo.
+        unlabeled_frac (float): 1.0 usa todo o split de treino; 0.5 usa o subconjunto fixo unlabeled50.
 
     Returns:
         DataLoader: Um DataLoader para o conjunto de dados EuroSAT sem rótulos.
@@ -38,12 +39,14 @@ def non_supervised_loader(transform, batch_size:int=256, seed:int=0, num_workers
     if num_workers == 0:
         raise ValueError("num_workers não pode ser 0 para que a seed funcione corretamente. Use num_workers=1 ou mais.")
 
-    splits, _ = load_splits() # Subsets não serão utilizados, apenas as definições de splits de treinamento
+    splits, _ = load_splits() # Subsets rotulados não são usados; só o split de treino
     base = EuroSAT(root="data", download=True, transform=transform)
-    dataset = Unlabeled(Subset(base, splits['train']))
+    train_abs = splits['train'][unlabeled_indices(unlabeled_frac)] # índices relativos ao treino -> absolutos
+    dataset = Unlabeled(Subset(base, train_abs))
     return DataLoader(
         dataset=dataset, batch_size=batch_size, shuffle=True, drop_last=True, # drop_last é útil pois VICReg calcula variância e covariância dentro do batch
-        num_workers=num_workers, pin_memory=True, persistent_workers=num_workers>0,
+        num_workers=num_workers, pin_memory=True,
+        persistent_workers=False, # a retomada restaura o gerador e precisa de workers novos a cada época
         generator=torch.Generator().manual_seed(seed)
     )
 

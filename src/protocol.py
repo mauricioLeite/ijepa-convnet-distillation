@@ -37,7 +37,7 @@ FRACS = (0.01, 0.10, 0.50, 1.00)
 N_DRAWS = 3
 UNLABELED50_SIZE = 9180
 RBF_CAP = 10_000
-FIXED_SUBSET_SEED = 0
+FIXED_SUBSET_SEED = 291652
 
 # Probes e diagnósticos
 PROBES = ("knn", "linear", "rbf")
