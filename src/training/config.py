@@ -32,6 +32,15 @@ class TrainArgs:
             raise ValueError(f"tag inválida: {self.tag!r}; use só letras, dígitos e '-'")
         if self.unlabeled_frac not in P.UNLABELED_FRACS:
             raise ValueError(f"unlabeled_frac inválido: {self.unlabeled_frac!r}; use {P.UNLABELED_FRACS}")
+        for name in ("epochs", "batch_size", "diag_every", "num_workers"):
+            if getattr(self, name) < 1:
+                raise ValueError(f"{name} inválido: {getattr(self, name)!r}; use um inteiro >= 1")
+        if not self.lr > 0:
+            raise ValueError(f"lr inválido: {self.lr!r}; use um valor > 0")
+        if not self.weight_decay >= 0:
+            raise ValueError(f"weight_decay inválido: {self.weight_decay!r}; use um valor >= 0")
+        if not 0 <= self.warmup_epochs <= self.epochs:
+            raise ValueError(f"warmup_epochs inválido: {self.warmup_epochs!r}; use 0 <= warmup_epochs <= epochs ({self.epochs})")
 
 
 def run_name(a: TrainArgs) -> str:

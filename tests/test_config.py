@@ -39,3 +39,19 @@ def test_out_root_default_evaluated_at_instantiation(tmp_path, monkeypatch):
     monkeypatch.setattr(provenance, "RESULTS_DIR", tmp_path)
     a = TrainArgs(method="vicreg", size="small", seed=0)
     assert a.out_root == str(tmp_path / "runs")
+
+
+@pytest.mark.parametrize("kw", [
+    {"epochs": 0}, {"batch_size": 0}, {"diag_every": 0}, {"num_workers": 0}, {"num_workers": -1},
+    {"lr": 0.0}, {"lr": -1e-3}, {"weight_decay": -1.0},
+    {"warmup_epochs": -1}, {"epochs": 3, "warmup_epochs": 4},
+])
+def test_numeric_fields_validated(kw):
+    with pytest.raises(ValueError):
+        TrainArgs(method="vicreg", size="small", seed=0, **kw)
+
+
+def test_numeric_boundaries_accepted():
+    a = TrainArgs(method="vicreg", size="small", seed=0, epochs=3, warmup_epochs=3, weight_decay=0.0, num_workers=1)
+    b = TrainArgs(method="vicreg", size="small", seed=0, epochs=1, warmup_epochs=0, diag_every=1, batch_size=1)
+    assert a.warmup_epochs == 3 and b.warmup_epochs == 0
