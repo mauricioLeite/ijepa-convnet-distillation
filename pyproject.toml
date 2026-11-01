@@ -1,7 +1,7 @@
 [project]
-name = "mc433-Projeto_Final"
+name = "mo433-distillation"
 version = "0.1.0"
-description = "Add your description here"
+description = "Distilação de um professor I-JEPA em convnets pequenas comparada a VICReg no EuroSAT (MO433)"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -13,7 +13,9 @@ dependencies = [
     "transformers",
     "ipykernel",
     "scikit-learn",
-    "lightly"
+    "lightly",
+    "pytest",
+    "tensorboard"
 ]
 
 # torch/torchvision vem do indice CUDA 13.0 do PyTorch; o resto continua no PyPI
