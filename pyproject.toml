@@ -27,3 +27,12 @@ torchvision = { index = "pytorch-cu130" }
 name = "pytorch-cu130"
 url = "https://download.pytorch.org/whl/cu130"
 explicit = true
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = [
+    "gpu: exige CUDA",
+    "data: exige EuroSAT em data/",
+    "slow: minutos ou mais",
+]

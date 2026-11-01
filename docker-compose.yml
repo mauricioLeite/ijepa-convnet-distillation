@@ -14,6 +14,7 @@ services:
       - model-cache:/home/vscode/.cache
     environment:
       NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      PYTHONPATH: /workspace/src
     deploy:
       resources:
         reservations:
