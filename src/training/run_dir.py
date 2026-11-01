@@ -135,6 +135,8 @@ def append_metrics(run_dir, row: dict) -> None:
         if new_file:
             writer.writeheader()
         writer.writerow(row)
+        f.flush()
+        os.fsync(f.fileno())  # last.pt é fsynced: as métricas não podem ficar atrás dele após uma queda
 
 
 def read_metrics(run_dir) -> pd.DataFrame:

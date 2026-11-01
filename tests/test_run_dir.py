@@ -115,3 +115,11 @@ def test_run_logger_does_not_mix_runs_with_same_name(tmp_path):
     ta, tb = [(d / "train.log").read_text() for d in dirs]
     assert "linha-do-run-A" in ta and "linha-do-run-B" not in ta
     assert "linha-do-run-B" in tb and "linha-do-run-A" not in tb
+
+
+def test_append_metrics_fsyncs_each_row(tmp_path, monkeypatch):
+    d = R.create_run(TrainArgs(method="vicreg", size="small", seed=0, out_root=str(tmp_path)))
+    synced = []
+    monkeypatch.setattr(R.os, "fsync", lambda fd: synced.append(fd))
+    R.append_metrics(d, dict(attempt=1, epoch=1, step=1, loss=1.0, lr=1e-3, time_s=1.0))
+    assert len(synced) == 1
