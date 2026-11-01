@@ -67,3 +67,18 @@ def test_logger_appends_to_file(tmp_path):
 
 def test_logger_does_not_propagate():
     assert V.get_logger("teste-propagate").propagate is False
+
+
+def test_git_dirty_only_counts_code_paths(tmp_path, monkeypatch):
+    env = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.chdir(tmp_path)
+    git = lambda *args: subprocess.run(["git", *args], check=True, capture_output=True)
+    git("init", "-q"); (tmp_path / "src").mkdir(); (tmp_path / "src" / "a.py").write_text("x = 1\n")
+    git("add", "."); git("commit", "-qm", "init")
+    assert V.git_state()["dirty"] is False
+    (tmp_path / "docs").mkdir(); (tmp_path / "docs" / "nota.md").write_text("edição durante a campanha\n")
+    assert V.git_state()["dirty"] is False  # docs/ não marca o run como sujo
+    (tmp_path / "src" / "a.py").write_text("x = 2\n")
+    assert V.git_state()["dirty"] is True

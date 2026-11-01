@@ -43,10 +43,14 @@ def _git(*args: str) -> str | None:
     return r.stdout if r.returncode == 0 else None
 
 
+# Só o código sujo importa para a proveniência: editar docs/ durante a campanha não suja os runs.
+CODE_PATHS = ["src", "scripts", "tests", "pyproject.toml", "uv.lock", "Dockerfile", "docker-compose.yml"]
+
+
 def git_state() -> dict:
-    """Commit atual e se a árvore tem mudanças; `None` onde o git não responde."""
+    """Commit atual e se o código (`CODE_PATHS`) tem mudanças; `None` onde o git não responde."""
     commit = _git("rev-parse", "HEAD")
-    status = _git("status", "--porcelain")
+    status = _git("status", "--porcelain", "--", *CODE_PATHS)
     return {
         "commit": commit.strip() if commit is not None else None,
         "dirty": bool(status.strip()) if status is not None else None,
