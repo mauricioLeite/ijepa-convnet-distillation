@@ -9,7 +9,7 @@ import evaluation.features as F
 from dataset.splits import load_splits
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ["make_fixed_indices", "fetch_teacher", "save_inits", "extract", "probe", "diagnose", "compare_teacher_norm", "benchmark", "train", "resume"]   # cada etapa acrescenta os seus
+SCRIPTS = ["make_fixed_indices", "fetch_teacher", "save_inits", "extract", "probe", "diagnose", "compare_teacher_norm", "benchmark", "train", "resume", "make_campaign", "aggregate", "plot"]   # cada etapa acrescenta os seus
 
 
 @pytest.mark.parametrize("name", SCRIPTS)
@@ -345,3 +345,141 @@ def test_train_and_resume_have_no_method_branch_or_extra_arguments():
     train, resume = (ROOT / "scripts" / f"{n}.py" for n in ("train", "resume"))
     assert "vicreg.build" not in train.read_text() and "distill.build" not in train.read_text()
     assert resume.read_text().count("add_argument") == 1
+
+
+# --- make_campaign.py e aggregate.py: manifesto e tabelas sobre runs/CSVs sintéticos ---
+
+def _finished_run(runs_root, method, seed, size="small", **overrides):
+    from training.config import TrainArgs
+    from training.run_dir import create_run, save_final
+    d = create_run(TrainArgs(method=method, size=size, seed=seed, out_root=str(runs_root), **overrides))
+    save_final(d, {"backbone": {}})
+    return d
+
+
+def test_make_campaign_writes_manifest_with_integer_seeds_and_refuses_overwrite(tmp_path, run_script):
+    runs, out = tmp_path / "runs", tmp_path / "artifacts" / "campaign.csv"
+    ids = [_finished_run(runs, m, 0).name for m in ("vicreg", "distill")]
+    r = run_script("make_campaign", "--runs-root", runs, "--out", out, "--partial")
+    assert r.returncode == 0, r.stderr
+    lines = out.read_text().splitlines()
+    assert lines[0] == "encoder_id,kind,size,seed,unlabeled_frac" and len(lines) == 1 + 2 + 5 + 1
+    assert lines[1] == f"{ids[0]},vicreg,small,0,1.0" and lines[2] == f"{ids[1]},distill,small,0,1.0"
+    assert "random_small_s0,random,small,0," in lines and lines[-1] == "teacher_imagenet,teacher,,,"
+    assert all(not l.split(",")[3].endswith(".0") for l in lines[1:])                    # seed nunca "0.0"
+    assert "vicreg" in r.stdout and "teacher" in r.stdout
+    assert "total: 8 encoders (campanha completa: 26)" in r.stdout and "faltam (--partial)" in r.stdout
+    assert _log_rows(run_script)[-1]["outputs"] == [str(out)]
+    before = out.read_bytes()
+    r = run_script("make_campaign", "--runs-root", runs, "--out", out, "--partial")
+    assert r.returncode == 3 and "supersede" in r.stdout and out.read_bytes() == before
+    assert _log_rows(run_script)[-1]["status"] == "skipped"
+
+
+def test_make_campaign_incomplete_set_fails_without_partial(tmp_path, run_script):
+    runs, out = tmp_path / "runs", tmp_path / "campaign.csv"
+    for m in ("vicreg", "distill"):
+        _finished_run(runs, m, 0)
+    r = run_script("make_campaign", "--runs-root", runs, "--out", out)
+    assert r.returncode == 1 and "erro: faltam runs" in r.stderr and "('vicreg', 'large', 0, 0.5)" in r.stderr
+    assert not out.exists()
+    assert _log_rows(run_script)[-1]["status"] == "failed"
+
+
+def test_make_campaign_fails_early_on_runs_with_different_lr(tmp_path, run_script):
+    runs, out = tmp_path / "runs", tmp_path / "campaign.csv"
+    _finished_run(runs, "vicreg", 0, lr=1e-3)
+    _finished_run(runs, "distill", 0, lr=2e-3)
+    r = run_script("make_campaign", "--runs-root", runs, "--out", out, "--partial")
+    assert r.returncode == 1 and "erro:" in r.stderr and "lr" in r.stderr and not out.exists()
+    assert _log_rows(run_script)[-1]["status"] == "failed"
+
+
+def test_make_campaign_off_grid_run_fails_even_with_partial(tmp_path, run_script):
+    runs, out = tmp_path / "runs", tmp_path / "campaign.csv"
+    _finished_run(runs, "vicreg", 0)
+    _finished_run(runs, "vicreg", 2, size="large")          # large só tem seeds 0 e 1
+    r = run_script("make_campaign", "--runs-root", runs, "--out", out, "--partial")
+    assert r.returncode == 1 and "fora da grade" in r.stderr and "('vicreg', 'large', 2, 1.0)" in r.stderr
+    assert not out.exists()
+    assert _log_rows(run_script)[-1]["status"] == "failed"
+
+
+def test_make_campaign_fails_without_writing_on_duplicate_runs(tmp_path, run_script):
+    runs, out = tmp_path / "runs", tmp_path / "campaign.csv"
+    _finished_run(runs, "vicreg", 0)
+    from training.config import TrainArgs
+    from training.run_dir import create_run, save_final
+    save_final(create_run(TrainArgs(method="vicreg", size="small", seed=0, out_root=str(runs)), stamp="20261101T000000Z"), {"backbone": {}})
+    r = run_script("make_campaign", "--runs-root", runs, "--out", out, "--partial")
+    assert r.returncode == 1 and "erro:" in r.stderr and "mais de um run" in r.stderr and not out.exists()
+    assert _log_rows(run_script)[-1]["status"] == "failed"
+
+
+def _probes_csv(probes_dir, encoder_id, kind, size, seed, frac, acc):
+    import protocol as P
+    rows = [dict(encoder_id=encoder_id, kind=kind, size=size, seed=seed, unlabeled_frac=frac, label_frac=f, draw=d,
+                 probe=p, split="test", n_fit=100, acc=acc, linear_C=1.0, rbf_C=10, rbf_gamma="scale", created_at="t")
+            for f in P.FRACS for d in range(P.N_DRAWS) for p in P.PROBES]
+    pd.DataFrame(rows).to_csv(probes_dir / f"{encoder_id}_test.csv", index=False)
+    diag = dict(encoder_id=encoder_id, kind=kind, size=size, seed=seed, unlabeled_frac=frac, split="test",
+                knn=acc, dim_std=0.1, nmi=0.5, ari=0.4, created_at="t")
+    pd.DataFrame([diag]).to_csv(probes_dir / f"{encoder_id}_test_diagnostics.csv", index=False)
+
+
+def _synthetic_campaign(run_script, tmp_path):
+    """Par B/C (small, u100, seed 0) e o professor, com CSVs de probes em `results/probes` do run_script."""
+    probes = run_script.results_dir / "probes"
+    probes.mkdir(parents=True)
+    ids = {m: _finished_run(run_script.results_dir / "runs", m, 0).name for m in ("vicreg", "distill")}
+    rows = [dict(encoder_id=ids["vicreg"], kind="vicreg", size="small", seed=0, unlabeled_frac=1.0),
+            dict(encoder_id=ids["distill"], kind="distill", size="small", seed=0, unlabeled_frac=1.0),
+            dict(encoder_id="teacher_imagenet", kind="teacher", size=None, seed=pd.NA, unlabeled_frac=np.nan)]
+    for row, acc in zip(rows, (0.80, 0.85, 0.90)):
+        _probes_csv(probes, row["encoder_id"], row["kind"], row["size"], row["seed"], row["unlabeled_frac"], acc)
+    campaign = tmp_path / "campaign.csv"
+    pd.DataFrame(rows).astype({"seed": "Int64"}).to_csv(campaign, index=False)
+    return campaign, probes
+
+
+def test_aggregate_writes_stamped_tables_from_manifest_only(tmp_path, run_script):
+    campaign, probes = _synthetic_campaign(run_script, tmp_path)
+    _probes_csv(probes, "random_small_s0", "random", "small", 0, np.nan, 0.5)   # fora do manifesto: ignorado
+    r = run_script("aggregate", "--campaign", campaign)
+    assert r.returncode == 0, r.stderr
+    (out,) = (run_script.results_dir / "tables").iterdir()
+    assert str(out) in r.stdout
+    names = ["per_run.csv", "by_seed.csv", "main.csv", "gap.csv", "diagnostics_test.csv"]
+    assert sorted(p.name for p in out.iterdir()) == sorted(names)
+    assert _log_rows(run_script)[-1]["outputs"] == [str(out / n) for n in names]
+    per_run = pd.read_csv(out / "per_run.csv")
+    assert set(per_run.kind) == {"vicreg", "distill", "teacher"} and len(per_run) == 3 * 3 * (3 * 3 + 1)
+    gap = pd.read_csv(out / "gap.csv").query("label_frac == 1.0 and probe == 'linear'")
+    assert np.isclose(gap.gap_mean.iloc[0], 0.05)
+    diag = pd.read_csv(out / "diagnostics_test.csv")
+    assert list(diag.encoder_id) == list(pd.read_csv(campaign).encoder_id)
+
+
+def test_aggregate_fails_before_writing_when_a_probes_csv_is_missing(tmp_path, run_script):
+    campaign, probes = _synthetic_campaign(run_script, tmp_path)
+    (probes / "teacher_imagenet_test.csv").unlink()
+    r = run_script("aggregate", "--campaign", campaign)
+    assert r.returncode == 1 and "erro:" in r.stderr and "teacher_imagenet" in r.stderr
+    assert not (run_script.results_dir / "tables").exists()
+    assert _log_rows(run_script)[-1]["status"] == "failed"
+
+
+def test_aggregate_split_val_writes_val_diagnostics(tmp_path, run_script):
+    campaign, probes = _synthetic_campaign(run_script, tmp_path)
+    for path in list(probes.glob("*_test*.csv")):
+        df = pd.read_csv(path).assign(split="val")
+        if path.name.endswith("_diagnostics.csv"):
+            df["nmi"] = 0.123                                   # distingue dos diagnósticos de test (0.5)
+        df.to_csv(probes / path.name.replace("_test", "_val"), index=False)
+    r = run_script("aggregate", "--campaign", campaign, "--split", "val")
+    assert r.returncode == 0, r.stderr
+    (out,) = (run_script.results_dir / "tables").iterdir()
+    assert not (out / "diagnostics_test.csv").exists()
+    diag = pd.read_csv(out / "diagnostics_val.csv")
+    assert set(diag.split) == {"val"} and (diag.nmi == 0.123).all()
+    assert (pd.read_csv(out / "per_run.csv").split == "val").all()
