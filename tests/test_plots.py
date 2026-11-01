@@ -241,6 +241,21 @@ def test_plot_script_refuses_tables_from_another_campaign(tmp_path, run_script):
     assert not (run_script.results_dir / "figures").exists()
 
 
+def test_plot_script_refuses_tables_missing_a_campaign_encoder(tmp_path, run_script):
+    campaign = tmp_path / "campaign.csv"
+    pd.DataFrame([dict(encoder_id=e, kind=k, size=None, seed=pd.NA, unlabeled_frac=np.nan)
+                  for e, k in [("teacher_imagenet", "teacher"), ("random_small_s0", "random")]]
+                 ).astype({"seed": "Int64"}).to_csv(campaign, index=False)
+    tables = tmp_path / "tables"
+    tables.mkdir()
+    _main().to_csv(tables / "main.csv", index=False)
+    _gap().to_csv(tables / "gap.csv", index=False)
+    (tables / "diagnostics_test.csv").write_text("encoder_id\nteacher_imagenet\n")  # falta random_small_s0
+    r = run_script("plot", "--tables", tables, "--campaign", campaign)
+    assert r.returncode == 1 and "erro:" in r.stderr and "random_small_s0" in r.stderr
+    assert not (run_script.results_dir / "figures").exists()
+
+
 def test_plot_script_refuses_tables_that_are_not_from_the_test_split(tmp_path, run_script):
     tables = tmp_path / "tables"
     tables.mkdir()
