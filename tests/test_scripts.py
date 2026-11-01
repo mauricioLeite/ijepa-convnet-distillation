@@ -2,10 +2,14 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
+import evaluation.features as F
+from dataset.splits import load_splits
+
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ["make_fixed_indices", "fetch_teacher", "save_inits"]   # cada etapa acrescenta os seus
+SCRIPTS = ["make_fixed_indices", "fetch_teacher", "save_inits", "extract", "probe", "diagnose", "compare_teacher_norm"]   # cada etapa acrescenta os seus
 
 
 @pytest.mark.parametrize("name", SCRIPTS)
@@ -48,3 +52,183 @@ def test_save_inits_refusal_hints(tmp_path, run_script):
     r = run_script("save_inits", "--out-dir", tmp_path)
     assert r.returncode == 3 and "sha256sum -c SHA256SUMS" in r.stdout and "supersede" in r.stdout
     assert [p.name for p in tmp_path.iterdir()] == ["SHA256SUMS"]
+
+
+def test_extract_argument_errors(run_script):
+    assert run_script("extract", "--kind", "random", "--splits", "val").returncode == 2   # falta --size e --seed
+    assert run_script("extract", "--kind", "teacher", "--run", "x", "--splits", "val").returncode == 2
+
+
+def test_probe_test_split_requires_svm_params(run_script):
+    r = run_script("probe", "run", "--encoder-id", "x", "--split", "test")
+    assert r.returncode == 2 and "--svm-params" in r.stderr
+
+
+def _existing_probes_csv(run_script, name):
+    path = run_script.results_dir / "probes" / name
+    path.parent.mkdir(parents=True)
+    path.write_text("x\n")
+    return path
+
+
+@pytest.mark.parametrize("args, name", [
+    (("probe", "run", "--encoder-id", "e", "--split", "val"), "e_val_prelim.csv"),
+    (("diagnose", "--encoder-id", "e", "--split", "test"), "e_test_diagnostics.csv"),
+])
+def test_probe_and_diagnose_refuse_existing_output(args, name, run_script):
+    path = _existing_probes_csv(run_script, name)
+    r = run_script(*args)
+    assert r.returncode == 3 and "supersede" in r.stdout
+    assert path.read_text() == "x\n"
+    assert json.loads((run_script.results_dir / "execucoes.jsonl").read_text().splitlines()[-1])["status"] == "skipped"
+
+
+def test_probe_select_refuses_existing_output(tmp_path, run_script):
+    out = tmp_path / "svm_params.json"
+    out.write_text("{}")
+    r = run_script("probe", "select", "--campaign", tmp_path / "campaign.csv", "--out", out)
+    assert r.returncode == 3 and "supersede" in r.stdout and out.read_text() == "{}"
+
+
+# --- scripts de avaliação sobre features sintéticas (cache temporário, CPU) ---
+
+ENCODER = "random_small_s0"
+N_CLASSES = 10
+
+
+def _log_rows(run_script):
+    return [json.loads(line) for line in (run_script.results_dir / "execucoes.jsonl").read_text().splitlines()]
+
+
+@pytest.fixture
+def cached(run_script, monkeypatch):
+    """Features sintéticas (10 classes separáveis) dos três splits de `random_small_s0` no cache temporário do run_script."""
+    root = run_script.results_dir.parent / "features"
+    monkeypatch.setattr(F, "FEATURES_ROOT", root)
+    rng = np.random.default_rng(0)
+    identity = F.expected_identity("random", size="small", seed=0)
+    for split, idx in load_splits()[0].items():
+        labels = np.arange(len(idx)) % N_CLASSES
+        feats = 3 * np.eye(N_CLASSES)[labels] + rng.normal(size=(len(idx), N_CLASSES))
+        F.save_features(ENCODER, split, feats, labels, idx, identity)
+    return root / ENCODER
+
+
+def _extract_val(run_script):
+    return run_script("extract", "--kind", "random", "--size", "small", "--seed", "0", "--splits", "val")
+
+
+def test_extract_cached_split_is_validated_and_skipped(cached, run_script):
+    before = sorted(p.name for p in cached.iterdir())
+    r = _extract_val(run_script)                       # exit 3 sem carregar o encoder (nem CUDA)
+    assert r.returncode == 3, r.stdout + r.stderr
+    assert sorted(p.name for p in cached.iterdir()) == before
+    assert _log_rows(run_script)[-1]["status"] == "skipped"
+
+
+def test_extract_rejects_tampered_cache(cached, run_script):
+    meta = json.loads((cached / "val.json").read_text())
+    meta["checkpoint_sha256"] = "0" * 64
+    (cached / "val.json").write_text(json.dumps(meta))
+    before = {p.name: p.read_bytes() for p in cached.iterdir()}
+    r = _extract_val(run_script)
+    assert r.returncode == 1 and "supersede" in r.stdout and str(cached) in r.stdout
+    assert {p.name: p.read_bytes() for p in cached.iterdir()} == before
+    last = _log_rows(run_script)[-1]
+    assert last["status"] == "failed" and "checkpoint_sha256" in last["error"]
+
+
+def test_extract_rejects_duplicate_splits_and_negative_workers(run_script):
+    for extra in (["--splits", "val", "val"], ["--splits", "val", "--num-workers", "-1"]):
+        r = run_script("extract", "--kind", "random", "--size", "small", "--seed", "0", *extra)
+        assert r.returncode == 2 and "supersede" not in r.stdout + r.stderr
+
+
+def test_probe_run_val_without_svm_params_is_preliminary(cached, run_script):
+    r = run_script("probe", "run", "--encoder-id", ENCODER, "--split", "val")
+    assert r.returncode == 0, r.stderr
+    df = pd.read_csv(run_script.results_dir / "probes" / f"{ENCODER}_val_prelim.csv")
+    assert set(df["probe"]) == {"knn", "linear"} and (df["linear_C"] == 1.0).all()
+    assert set(df["label_frac"]) == {0.01, 0.1, 0.5, 1.0} and (df["split"] == "val").all()
+    assert run_script("probe", "run", "--encoder-id", ENCODER, "--split", "val").returncode == 3
+
+
+def test_diagnose_writes_one_row(cached, run_script):
+    r = run_script("diagnose", "--encoder-id", ENCODER, "--split", "test")
+    assert r.returncode == 0, r.stderr
+    text = (run_script.results_dir / "probes" / f"{ENCODER}_test_diagnostics.csv").read_text().splitlines()
+    assert text[0] == "encoder_id,kind,size,seed,unlabeled_frac,split,knn,dim_std,nmi,ari,created_at"
+    assert len(text) == 2 and text[1].startswith(f"{ENCODER},random,small,0,,test,")
+    assert run_script("diagnose", "--encoder-id", ENCODER, "--split", "test").returncode == 3
+
+
+@pytest.mark.slow
+def test_probe_select_then_run_test(cached, tmp_path, run_script):
+    campaign = tmp_path / "campaign.csv"
+    pd.DataFrame([dict(encoder_id=ENCODER, kind="vicreg", size="small", seed=0, unlabeled_frac=1.0)]).to_csv(campaign, index=False)
+    out = tmp_path / "svm_params.json"
+    r = run_script("probe", "select", "--campaign", campaign, "--out", out)
+    assert r.returncode == 0, r.stderr
+    params = json.loads(out.read_text())
+    assert params["encoder_id"] == ENCODER and set(params) >= {"linear_C", "rbf_C", "rbf_gamma", "created_at"}
+    assert run_script("probe", "select", "--campaign", campaign, "--out", out).returncode == 3
+    r = run_script("probe", "run", "--encoder-id", ENCODER, "--split", "test", "--svm-params", out)
+    assert r.returncode == 0, r.stderr
+    df = pd.read_csv(run_script.results_dir / "probes" / f"{ENCODER}_test.csv")
+    assert set(df["probe"]) == {"knn", "linear", "rbf"} and (df["rbf_C"] == params["rbf_C"]).all()
+
+
+def test_compare_teacher_norm_prints_table_from_cache(run_script, monkeypatch):
+    root = run_script.results_dir.parent / "features"
+    monkeypatch.setattr(F, "FEATURES_ROOT", root)
+    rng = np.random.default_rng(0)
+    for norm in ("imagenet", "half"):                  # todos os splits em cache: nenhum encoder é carregado
+        for split in ("train", "val"):
+            idx = load_splits()[0][split]
+            labels = np.arange(len(idx)) % N_CLASSES
+            feats = 3 * np.eye(N_CLASSES)[labels] + rng.normal(size=(len(idx), N_CLASSES))
+            F.save_features(F.encoder_id("teacher", teacher_norm=norm), split, feats, labels, idx,
+                            F.expected_identity("teacher", teacher_norm=norm))
+    r = run_script("compare_teacher_norm")
+    assert r.returncode == 0, r.stdout + r.stderr
+    lines = r.stdout.splitlines()
+    assert lines[0] == "| norm | knn | dim_std | nmi | ari |" and len(lines) == 4
+    assert lines[2].startswith("| imagenet | ") and lines[3].startswith("| half | ")
+    last = _log_rows(run_script)[-1]
+    assert last["status"] == "ok" and last["outputs"] == []   # tudo em cache: nada foi escrito
+
+
+def test_compare_teacher_norm_logs_written_splits(tmp_path, monkeypatch, capsys):
+    """Em processo (o caminho "written" precisa de encoder): só os splits extraídos entram em `outputs`."""
+    import importlib.util, sys, provenance
+    monkeypatch.setattr(F, "FEATURES_ROOT", tmp_path / "features")
+    monkeypatch.setattr(provenance, "EXECUTIONS_LOG", tmp_path / "results" / "execucoes.jsonl")
+    spec = importlib.util.spec_from_file_location("compare_teacher_norm", ROOT / "scripts" / "compare_teacher_norm.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setattr(mod, "tracked", provenance.tracked)
+    rng = np.random.default_rng(0)
+
+    def fake_extract(kind, splits, teacher_norm, num_workers):
+        for split in splits:
+            if split == "val" and teacher_norm == "half":
+                continue                                    # já em cache
+            idx = load_splits()[0][split]
+            labels = np.arange(len(idx)) % N_CLASSES
+            feats = 3 * np.eye(N_CLASSES)[labels] + rng.normal(size=(len(idx), N_CLASSES))
+            F.save_features(F.encoder_id(kind, teacher_norm=teacher_norm), split, feats, labels, idx,
+                            F.expected_identity(kind, teacher_norm=teacher_norm))
+        return {s: "exists" if (s == "val" and teacher_norm == "half") else "written" for s in splits}
+
+    monkeypatch.setattr(mod, "extract_splits", fake_extract)
+    for split in ("val",):                                   # pré-grava half/val para o fake achar em cache
+        idx = load_splits()[0][split]
+        labels = np.arange(len(idx)) % N_CLASSES
+        F.save_features("teacher_half", split, 3 * np.eye(N_CLASSES)[labels] + rng.normal(size=(len(idx), N_CLASSES)),
+                        labels, idx, F.expected_identity("teacher", teacher_norm="half"))
+    monkeypatch.setattr(sys, "argv", ["compare_teacher_norm.py"])
+    mod.main()
+    last = json.loads((tmp_path / "results" / "execucoes.jsonl").read_text().splitlines()[-1])
+    d = lambda n: str(tmp_path / "features" / n)
+    assert last["outputs"] == [d("teacher_imagenet") + f"/{s}.{e}" for s in ("train", "val") for e in ("npz", "json")] + \
+                              [d("teacher_half") + f"/train.{e}" for e in ("npz", "json")]
