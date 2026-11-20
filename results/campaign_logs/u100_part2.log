@@ -1,0 +1,190 @@
+=== run_all u100 (parte 2) iniciado 2026-11-18T02:41:46Z
+log: results/run_all_20261118T024146Z.log
+python scripts/train.py --method vicreg --size small --seed 0 --unlabeled-frac 1.0 --lr 2e-3 --epochs 50
+já concluído: vicreg_small_u100_s0_lr2e-03_e50__20261117T200826Z
+pulado (já existe)
+python scripts/train.py --method vicreg --size small --seed 1 --unlabeled-frac 1.0 --lr 2e-3 --epochs 50
+já concluído: vicreg_small_u100_s1_lr2e-03_e50__20261117T201918Z
+pulado (já existe)
+python scripts/train.py --method vicreg --size small --seed 2 --unlabeled-frac 1.0 --lr 2e-3 --epochs 50
+já concluído: vicreg_small_u100_s2_lr2e-03_e50__20261117T203009Z
+pulado (já existe)
+python scripts/train.py --method vicreg --size large --seed 0 --unlabeled-frac 1.0 --lr 2e-3 --epochs 50
+já concluído: vicreg_large_u100_s0_lr2e-03_e50__20261117T204052Z
+pulado (já existe)
+python scripts/train.py --method vicreg --size large --seed 1 --unlabeled-frac 1.0 --lr 2e-3 --epochs 50
+já concluído: vicreg_large_u100_s1_lr2e-03_e50__20261117T210245Z
+pulado (já existe)
+python scripts/train.py --method distill --size small --seed 0 --unlabeled-frac 1.0 --lr 2e-3 --epochs 50
+já concluído: distill_small_u100_s0_lr2e-03_e50__20261117T212441Z
+pulado (já existe)
+python scripts/train.py --method distill --size small --seed 1 --unlabeled-frac 1.0 --lr 2e-3 --epochs 50
+já concluído: distill_small_u100_s1_lr2e-03_e50__20261117T235829Z
+pulado (já existe)
+python scripts/train.py --method distill --size small --seed 2 --unlabeled-frac 1.0 --lr 2e-3 --epochs 50
+distill_small_u100_s2_lr2e-03_e50__20261118T024306Z
+Loading weights:   0%|          | 0/517 [00:00<?, ?it/s]Loading weights:  37%|███▋      | 191/517 [00:00<00:00, 1891.91it/s]Loading weights:  74%|███████▍  | 383/517 [00:00<00:00, 1905.94it/s]Loading weights: 100%|██████████| 517/517 [00:00<00:00, 2440.07it/s]
+2026-11-18 02:43:08,030 INFO iniciando run distill_small_u100_s2_lr2e-03_e50__20261118T024306Z a partir da época 1 de 50 (device cuda)
+2026-11-18 02:46:12,883 INFO época 1/50 loss 0.39368 lr 4.06e-04 184.8s 
+2026-11-18 02:49:16,375 INFO época 2/50 loss 0.19148 lr 8.06e-04 183.4s 
+2026-11-18 02:52:19,807 INFO época 3/50 loss 0.15807 lr 1.21e-03 183.4s 
+2026-11-18 02:55:23,298 INFO época 4/50 loss 0.13559 lr 1.61e-03 183.4s 
+2026-11-18 02:58:26,772 INFO época 5/50 loss 0.12202 lr 2.00e-03 183.4s 
+2026-11-18 03:01:30,199 INFO época 6/50 loss 0.11074 lr 2.00e-03 183.4s 
+2026-11-18 03:04:33,662 INFO época 7/50 loss 0.10285 lr 1.99e-03 183.4s 
+2026-11-18 03:07:37,058 INFO época 8/50 loss 0.09555 lr 1.98e-03 183.3s 
+2026-11-18 03:10:40,513 INFO época 9/50 loss 0.09191 lr 1.96e-03 183.4s 
+2026-11-18 03:13:47,683 INFO época 10/50 loss 0.08805 lr 1.94e-03 183.3s {'knn_val': 0.9151234567901234, 'dim_std': 0.03608350455760956, 'nmi_val': 0.5767409246726992, 'ari_val': 0.4759900378440002}
+2026-11-18 03:16:51,185 INFO época 11/50 loss 0.08622 lr 1.91e-03 183.4s 
+2026-11-18 03:19:54,626 INFO época 12/50 loss 0.08268 lr 1.88e-03 183.4s 
+2026-11-18 03:22:58,037 INFO época 13/50 loss 0.08091 lr 1.85e-03 183.4s 
+2026-11-18 03:26:01,391 INFO época 14/50 loss 0.07835 lr 1.81e-03 183.3s 
+2026-11-18 03:29:04,745 INFO época 15/50 loss 0.07701 lr 1.77e-03 183.3s 
+2026-11-18 03:32:08,146 INFO época 16/50 loss 0.07608 lr 1.72e-03 183.3s 
+2026-11-18 03:35:11,528 INFO época 17/50 loss 0.07561 lr 1.67e-03 183.3s 
+2026-11-18 03:38:14,966 INFO época 18/50 loss 0.07296 lr 1.62e-03 183.4s 
+2026-11-18 03:41:18,447 INFO época 19/50 loss 0.07297 lr 1.56e-03 183.4s 
+2026-11-18 03:44:25,527 INFO época 20/50 loss 0.07128 lr 1.50e-03 183.4s {'knn_val': 0.9265432098765433, 'dim_std': 0.03677702695131302, 'nmi_val': 0.6408642091030696, 'ari_val': 0.5442993296220013}
+2026-11-18 03:47:29,044 INFO época 21/50 loss 0.07114 lr 1.44e-03 183.4s 
+2026-11-18 03:50:32,471 INFO época 22/50 loss 0.06958 lr 1.37e-03 183.4s 
+2026-11-18 03:53:35,895 INFO época 23/50 loss 0.06849 lr 1.31e-03 183.4s 
+2026-11-18 03:56:39,375 INFO época 24/50 loss 0.06810 lr 1.24e-03 183.4s 
+2026-11-18 03:59:42,846 INFO época 25/50 loss 0.06756 lr 1.17e-03 183.4s 
+2026-11-18 04:02:46,292 INFO época 26/50 loss 0.06655 lr 1.10e-03 183.4s 
+2026-11-18 04:05:49,761 INFO época 27/50 loss 0.06515 lr 1.03e-03 183.4s 
+2026-11-18 04:08:53,190 INFO época 28/50 loss 0.06478 lr 9.65e-04 183.4s 
+2026-11-18 04:11:56,628 INFO época 29/50 loss 0.06430 lr 8.95e-04 183.4s 
+2026-11-18 04:15:03,769 INFO época 30/50 loss 0.06378 lr 8.26e-04 183.4s {'knn_val': 0.9308641975308642, 'dim_std': 0.03795666992664337, 'nmi_val': 0.6638995257822374, 'ari_val': 0.5737580461446252}
+2026-11-18 04:18:07,299 INFO época 31/50 loss 0.06329 lr 7.58e-04 183.5s 
+2026-11-18 04:21:10,714 INFO época 32/50 loss 0.06163 lr 6.91e-04 183.3s 
+2026-11-18 04:24:14,131 INFO época 33/50 loss 0.06144 lr 6.25e-04 183.4s 
+2026-11-18 04:27:17,520 INFO época 34/50 loss 0.06068 lr 5.62e-04 183.3s 
+2026-11-18 04:30:20,901 INFO época 35/50 loss 0.06006 lr 5.00e-04 183.3s 
+2026-11-18 04:33:24,303 INFO época 36/50 loss 0.06013 lr 4.41e-04 183.3s 
+2026-11-18 04:36:27,689 INFO época 37/50 loss 0.05909 lr 3.84e-04 183.3s 
+2026-11-18 04:39:31,043 INFO época 38/50 loss 0.05947 lr 3.31e-04 183.3s 
+2026-11-18 04:42:34,427 INFO época 39/50 loss 0.05840 lr 2.81e-04 183.3s 
+2026-11-18 04:45:41,549 INFO época 40/50 loss 0.05809 lr 2.34e-04 183.4s {'knn_val': 0.937037037037037, 'dim_std': 0.03853677213191986, 'nmi_val': 0.6701657628243177, 'ari_val': 0.5858091978220988}
+2026-11-18 04:48:45,001 INFO época 41/50 loss 0.05732 lr 1.91e-04 183.4s 
+2026-11-18 04:51:48,404 INFO época 42/50 loss 0.05719 lr 1.52e-04 183.3s 
+2026-11-18 04:54:51,811 INFO época 43/50 loss 0.05638 lr 1.17e-04 183.3s 
+2026-11-18 04:57:55,201 INFO época 44/50 loss 0.05633 lr 8.65e-05 183.3s 
+2026-11-18 05:00:58,617 INFO época 45/50 loss 0.05616 lr 6.03e-05 183.4s 
+2026-11-18 05:04:01,996 INFO época 46/50 loss 0.05632 lr 3.87e-05 183.3s 
+2026-11-18 05:07:05,394 INFO época 47/50 loss 0.05564 lr 2.19e-05 183.3s 
+2026-11-18 05:10:08,875 INFO época 48/50 loss 0.05559 lr 9.73e-06 183.4s 
+2026-11-18 05:13:12,287 INFO época 49/50 loss 0.05527 lr 2.44e-06 183.3s 
+2026-11-18 05:16:19,360 INFO época 50/50 loss 0.05526 lr 0.00e+00 183.4s {'knn_val': 0.9395061728395062, 'dim_std': 0.038858070969581604, 'nmi_val': 0.6718071731368248, 'ari_val': 0.5877060094978339}
+2026-11-18 05:16:19,392 INFO run concluído: distill_small_u100_s2_lr2e-03_e50__20261118T024306Z
+python scripts/train.py --method distill --size large --seed 0 --unlabeled-frac 1.0 --lr 2e-3 --epochs 50
+distill_large_u100_s0_lr2e-03_e50__20261118T051629Z
+Loading weights:   0%|          | 0/517 [00:00<?, ?it/s]Loading weights:  38%|███▊      | 194/517 [00:00<00:00, 1930.77it/s]Loading weights:  76%|███████▋  | 395/517 [00:00<00:00, 1977.08it/s]Loading weights: 100%|██████████| 517/517 [00:00<00:00, 2431.98it/s]
+2026-11-18 05:16:30,907 INFO iniciando run distill_large_u100_s0_lr2e-03_e50__20261118T051629Z a partir da época 1 de 50 (device cuda)
+2026-11-18 05:19:42,705 INFO época 1/50 loss 0.37749 lr 4.06e-04 191.7s 
+2026-11-18 05:22:52,836 INFO época 2/50 loss 0.18972 lr 8.06e-04 190.0s 
+2026-11-18 05:26:02,973 INFO época 3/50 loss 0.15504 lr 1.21e-03 190.0s 
+2026-11-18 05:29:13,120 INFO época 4/50 loss 0.13167 lr 1.61e-03 190.0s 
+2026-11-18 05:32:23,213 INFO época 5/50 loss 0.11687 lr 2.00e-03 190.0s 
+2026-11-18 05:35:33,335 INFO época 6/50 loss 0.10756 lr 2.00e-03 190.0s 
+2026-11-18 05:38:43,421 INFO época 7/50 loss 0.09852 lr 1.99e-03 190.0s 
+2026-11-18 05:41:53,598 INFO época 8/50 loss 0.09324 lr 1.98e-03 190.1s 
+2026-11-18 05:45:03,763 INFO época 9/50 loss 0.08851 lr 1.96e-03 190.0s 
+2026-11-18 05:48:20,211 INFO época 10/50 loss 0.08514 lr 1.94e-03 190.0s {'knn_val': 0.9151234567901234, 'dim_std': 0.025060852989554405, 'nmi_val': 0.6214486447632247, 'ari_val': 0.5154918965040627}
+2026-11-18 05:51:30,485 INFO época 11/50 loss 0.08259 lr 1.91e-03 190.2s 
+2026-11-18 05:54:40,652 INFO época 12/50 loss 0.08052 lr 1.88e-03 190.1s 
+2026-11-18 05:57:50,753 INFO época 13/50 loss 0.07923 lr 1.85e-03 190.0s 
+2026-11-18 06:01:00,900 INFO época 14/50 loss 0.07654 lr 1.81e-03 190.0s 
+2026-11-18 06:04:11,040 INFO época 15/50 loss 0.07473 lr 1.77e-03 190.0s 
+2026-11-18 06:07:21,162 INFO época 16/50 loss 0.07431 lr 1.72e-03 190.0s 
+2026-11-18 06:10:31,292 INFO época 17/50 loss 0.07247 lr 1.67e-03 190.0s 
+2026-11-18 06:13:41,392 INFO época 18/50 loss 0.07136 lr 1.62e-03 190.0s 
+2026-11-18 06:16:51,494 INFO época 19/50 loss 0.07005 lr 1.56e-03 190.0s 
+2026-11-18 06:20:07,816 INFO época 20/50 loss 0.06848 lr 1.50e-03 190.0s {'knn_val': 0.9324074074074075, 'dim_std': 0.027097731828689575, 'nmi_val': 0.6637359055494972, 'ari_val': 0.5921125249979744}
+2026-11-18 06:23:18,030 INFO época 21/50 loss 0.06796 lr 1.44e-03 190.1s 
+2026-11-18 06:26:28,191 INFO época 22/50 loss 0.06708 lr 1.37e-03 190.1s 
+2026-11-18 06:29:38,321 INFO época 23/50 loss 0.06585 lr 1.31e-03 190.0s 
+2026-11-18 06:32:48,494 INFO época 24/50 loss 0.06561 lr 1.24e-03 190.1s 
+2026-11-18 06:35:58,693 INFO época 25/50 loss 0.06435 lr 1.17e-03 190.1s 
+2026-11-18 06:39:08,851 INFO época 26/50 loss 0.06350 lr 1.10e-03 190.1s 
+2026-11-18 06:42:18,980 INFO época 27/50 loss 0.06268 lr 1.03e-03 190.0s 
+2026-11-18 06:45:29,149 INFO época 28/50 loss 0.06173 lr 9.65e-04 190.1s 
+2026-11-18 06:48:39,339 INFO época 29/50 loss 0.06118 lr 8.95e-04 190.1s 
+2026-11-18 06:51:55,804 INFO época 30/50 loss 0.06021 lr 8.26e-04 190.1s {'knn_val': 0.9410493827160494, 'dim_std': 0.02734161727130413, 'nmi_val': 0.65832675107165, 'ari_val': 0.5646765599780327}
+2026-11-18 06:55:06,070 INFO época 31/50 loss 0.05984 lr 7.58e-04 190.1s 
+2026-11-18 06:58:16,269 INFO época 32/50 loss 0.05898 lr 6.91e-04 190.1s 
+2026-11-18 07:01:26,463 INFO época 33/50 loss 0.05857 lr 6.25e-04 190.1s 
+2026-11-18 07:04:36,620 INFO época 34/50 loss 0.05829 lr 5.62e-04 190.1s 
+2026-11-18 07:07:46,794 INFO época 35/50 loss 0.05679 lr 5.00e-04 190.1s 
+2026-11-18 07:10:56,973 INFO época 36/50 loss 0.05670 lr 4.41e-04 190.1s 
+2026-11-18 07:14:07,244 INFO época 37/50 loss 0.05624 lr 3.84e-04 190.1s 
+2026-11-18 07:17:17,466 INFO época 38/50 loss 0.05583 lr 3.31e-04 190.1s 
+2026-11-18 07:20:27,589 INFO época 39/50 loss 0.05498 lr 2.81e-04 190.0s 
+2026-11-18 07:23:43,809 INFO época 40/50 loss 0.05424 lr 2.34e-04 190.0s {'knn_val': 0.9453703703703704, 'dim_std': 0.02771669626235962, 'nmi_val': 0.6766370947861224, 'ari_val': 0.598339856041612}
+2026-11-18 07:26:54,093 INFO época 41/50 loss 0.05416 lr 1.91e-04 190.2s 
+2026-11-18 07:30:04,246 INFO época 42/50 loss 0.05373 lr 1.52e-04 190.1s 
+2026-11-18 07:33:14,396 INFO época 43/50 loss 0.05247 lr 1.17e-04 190.1s 
+2026-11-18 07:36:24,501 INFO época 44/50 loss 0.05261 lr 8.65e-05 190.0s 
+2026-11-18 07:39:34,636 INFO época 45/50 loss 0.05220 lr 6.03e-05 190.0s 
+2026-11-18 07:42:44,760 INFO época 46/50 loss 0.05292 lr 3.87e-05 190.0s 
+2026-11-18 07:45:54,962 INFO época 47/50 loss 0.05231 lr 2.19e-05 190.1s 
+2026-11-18 07:49:05,132 INFO época 48/50 loss 0.05191 lr 9.73e-06 190.1s 
+2026-11-18 07:52:15,290 INFO época 49/50 loss 0.05184 lr 2.44e-06 190.1s 
+2026-11-18 07:55:31,607 INFO época 50/50 loss 0.05193 lr 0.00e+00 190.0s {'knn_val': 0.9453703703703704, 'dim_std': 0.027948793023824692, 'nmi_val': 0.6792535595769229, 'ari_val': 0.6014705502372267}
+2026-11-18 07:55:31,644 INFO run concluído: distill_large_u100_s0_lr2e-03_e50__20261118T051629Z
+python scripts/train.py --method distill --size large --seed 1 --unlabeled-frac 1.0 --lr 2e-3 --epochs 50
+distill_large_u100_s1_lr2e-03_e50__20261118T075541Z
+Loading weights:   0%|          | 0/517 [00:00<?, ?it/s]Loading weights:  40%|████      | 207/517 [00:00<00:00, 2066.77it/s]Loading weights:  80%|████████  | 414/517 [00:00<00:00, 1953.60it/s]Loading weights: 100%|██████████| 517/517 [00:00<00:00, 2441.75it/s]
+2026-11-18 07:55:43,062 INFO iniciando run distill_large_u100_s1_lr2e-03_e50__20261118T075541Z a partir da época 1 de 50 (device cuda)
+2026-11-18 07:58:54,831 INFO época 1/50 loss 0.38009 lr 4.06e-04 191.7s 
+2026-11-18 08:02:04,972 INFO época 2/50 loss 0.19368 lr 8.06e-04 190.0s 
+2026-11-18 08:05:15,051 INFO época 3/50 loss 0.15692 lr 1.21e-03 189.9s 
+2026-11-18 08:08:25,130 INFO época 4/50 loss 0.13225 lr 1.61e-03 190.0s 
+2026-11-18 08:11:35,249 INFO época 5/50 loss 0.11670 lr 2.00e-03 190.0s 
+2026-11-18 08:14:45,365 INFO época 6/50 loss 0.10763 lr 2.00e-03 190.0s 
+2026-11-18 08:17:55,540 INFO época 7/50 loss 0.09862 lr 1.99e-03 190.0s 
+2026-11-18 08:21:05,708 INFO época 8/50 loss 0.09293 lr 1.98e-03 190.0s 
+2026-11-18 08:24:15,844 INFO época 9/50 loss 0.08780 lr 1.96e-03 190.0s 
+2026-11-18 08:27:32,280 INFO época 10/50 loss 0.08590 lr 1.94e-03 190.0s {'knn_val': 0.9148148148148149, 'dim_std': 0.02519889920949936, 'nmi_val': 0.5964344893384612, 'ari_val': 0.473929832995141}
+2026-11-18 08:30:42,356 INFO época 11/50 loss 0.08280 lr 1.91e-03 190.0s 
+2026-11-18 08:33:52,423 INFO época 12/50 loss 0.08131 lr 1.88e-03 190.0s 
+2026-11-18 08:37:02,482 INFO época 13/50 loss 0.07888 lr 1.85e-03 190.0s 
+2026-11-18 08:40:12,611 INFO época 14/50 loss 0.07705 lr 1.81e-03 190.0s 
+2026-11-18 08:43:22,731 INFO época 15/50 loss 0.07556 lr 1.77e-03 190.0s 
+2026-11-18 08:46:32,798 INFO época 16/50 loss 0.07326 lr 1.72e-03 190.0s 
+2026-11-18 08:49:42,817 INFO época 17/50 loss 0.07235 lr 1.67e-03 189.9s 
+2026-11-18 08:52:52,888 INFO época 18/50 loss 0.07112 lr 1.62e-03 190.0s 
+2026-11-18 08:56:02,983 INFO época 19/50 loss 0.06944 lr 1.56e-03 190.0s 
+2026-11-18 08:59:19,146 INFO época 20/50 loss 0.06816 lr 1.50e-03 189.9s {'knn_val': 0.9311728395061728, 'dim_std': 0.02654152736067772, 'nmi_val': 0.6376579009927775, 'ari_val': 0.49790262531073237}
+2026-11-18 09:02:29,324 INFO época 21/50 loss 0.06788 lr 1.44e-03 190.1s 
+2026-11-18 09:05:39,408 INFO época 22/50 loss 0.06732 lr 1.37e-03 190.0s 
+2026-11-18 09:08:49,501 INFO época 23/50 loss 0.06670 lr 1.31e-03 190.0s 
+2026-11-18 09:11:59,548 INFO época 24/50 loss 0.06479 lr 1.24e-03 190.0s 
+2026-11-18 09:15:09,612 INFO época 25/50 loss 0.06470 lr 1.17e-03 190.0s 
+2026-11-18 09:18:19,688 INFO época 26/50 loss 0.06367 lr 1.10e-03 190.0s 
+2026-11-18 09:21:29,768 INFO época 27/50 loss 0.06367 lr 1.03e-03 190.0s 
+2026-11-18 09:24:39,819 INFO época 28/50 loss 0.06176 lr 9.65e-04 189.9s 
+2026-11-18 09:27:49,871 INFO época 29/50 loss 0.06069 lr 8.95e-04 190.0s 
+2026-11-18 09:31:06,082 INFO época 30/50 loss 0.06075 lr 8.26e-04 190.0s {'knn_val': 0.9407407407407408, 'dim_std': 0.027492299675941467, 'nmi_val': 0.6854111430767769, 'ari_val': 0.6096932003580541}
+2026-11-18 09:34:16,285 INFO época 31/50 loss 0.05966 lr 7.58e-04 190.1s 
+2026-11-18 09:37:26,331 INFO época 32/50 loss 0.05962 lr 6.91e-04 190.0s 
+2026-11-18 09:40:36,378 INFO época 33/50 loss 0.05803 lr 6.25e-04 190.0s 
+2026-11-18 09:43:46,528 INFO época 34/50 loss 0.05853 lr 5.62e-04 190.0s 
+2026-11-18 09:46:56,644 INFO época 35/50 loss 0.05720 lr 5.00e-04 190.0s 
+2026-11-18 09:50:06,751 INFO época 36/50 loss 0.05701 lr 4.41e-04 190.0s 
+2026-11-18 09:53:17,638 INFO época 37/50 loss 0.05585 lr 3.84e-04 190.8s 
+2026-11-18 09:56:29,048 INFO época 38/50 loss 0.05580 lr 3.31e-04 191.3s 
+2026-11-18 09:59:40,277 INFO época 39/50 loss 0.05509 lr 2.81e-04 191.1s 
+2026-11-18 10:02:56,759 INFO época 40/50 loss 0.05438 lr 2.34e-04 190.2s {'knn_val': 0.9441358024691358, 'dim_std': 0.028543731197714806, 'nmi_val': 0.6905249136347055, 'ari_val': 0.6066835952398197}
+2026-11-18 10:06:07,085 INFO época 41/50 loss 0.05392 lr 1.91e-04 190.2s 
+2026-11-18 10:09:17,352 INFO época 42/50 loss 0.05346 lr 1.52e-04 190.2s 
+2026-11-18 10:12:27,588 INFO época 43/50 loss 0.05347 lr 1.17e-04 190.1s 
+2026-11-18 10:15:37,748 INFO época 44/50 loss 0.05307 lr 8.65e-05 190.1s 
+2026-11-18 10:18:47,904 INFO época 45/50 loss 0.05268 lr 6.03e-05 190.1s 
+2026-11-18 10:21:58,075 INFO época 46/50 loss 0.05205 lr 3.87e-05 190.1s 
+2026-11-18 10:25:08,273 INFO época 47/50 loss 0.05202 lr 2.19e-05 190.1s 
+2026-11-18 10:28:18,494 INFO época 48/50 loss 0.05195 lr 9.73e-06 190.1s 
+2026-11-18 10:31:28,717 INFO época 49/50 loss 0.05171 lr 2.44e-06 190.1s 
+2026-11-18 10:34:45,047 INFO época 50/50 loss 0.05163 lr 0.00e+00 190.1s {'knn_val': 0.9472222222222222, 'dim_std': 0.02821601927280426, 'nmi_val': 0.6645507239014282, 'ari_val': 0.5214513764544719}
+2026-11-18 10:34:45,094 INFO run concluído: distill_large_u100_s1_lr2e-03_e50__20261118T075541Z
+etapa 'u100' concluída (pulados: 7)
+=== run_all saiu com codigo 0 em 2026-11-18T10:34:46Z

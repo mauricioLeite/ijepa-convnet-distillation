@@ -1,0 +1,18 @@
+{
+  "run_id": "vicreg_small_u50_s0_lr2e-03_e50__20261102T022731Z",
+  "config": {
+    "method": "vicreg",
+    "size": "small",
+    "seed": 0,
+    "unlabeled_frac": 0.5,
+    "lr": 0.002,
+    "epochs": 50,
+    "batch_size": 256,
+    "weight_decay": 1e-05,
+    "warmup_epochs": 5,
+    "diag_every": 10,
+    "tag": "",
+    "num_workers": 4,
+    "out_root": "results/runs"
+  }
+}

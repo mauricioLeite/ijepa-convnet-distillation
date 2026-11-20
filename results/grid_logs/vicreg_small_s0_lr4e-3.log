@@ -1,0 +1,6 @@
+vicreg_small_u100_s0_lr4e-03_e20_grid__20261102T011907Z
+2026-11-02 01:19:07,993 INFO iniciando run vicreg_small_u100_s0_lr4e-03_e20_grid__20261102T011907Z a partir da época 1 de 20 (device cuda)
+2026-11-02 01:19:22,644 INFO época 1/20 loss 21.83829 lr 8.11e-04 14.5s 
+2026-11-02 01:19:34,566 INFO época 2/20 loss 21.11672 lr 1.61e-03 11.7s 
+2026-11-02 01:19:46,415 INFO época 3/20 loss 21.30010 lr 2.41e-03 11.7s 
+

@@ -1,0 +1,28 @@
+{
+  "env": {
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "driver": "617.42",
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0",
+    "cpu_threads": 12,
+    "ram_gb": 47.0
+  },
+  "batch": 256,
+  "dtype": "bf16",
+  "steps_per_epoch": 35,
+  "loader_only_img_s": 1906.3510547459302,
+  "vicreg_step_ms": 157.32067659992026,
+  "vicreg_peak_mb": 4870.21923828125,
+  "teacher_fwd_img_s": 100.71310339711322,
+  "teacher_peak_mb": 5270.1669921875,
+  "distill_step_ms": 2655.8073114501894,
+  "distill_peak_mb": 5319.7099609375,
+  "extract_img_s": 4378.278575999744,
+  "probe_knn_s": 1.0077854050032329,
+  "args": {
+    "size": "small",
+    "steps": 20,
+    "unlabeled_frac": 0.5,
+    "batch": 256
+  }
+}

@@ -10,7 +10,7 @@ __pycache__/
 
 # Artefatos pesados e regeneráveis
 features/
-results/
+results/*.lock
 artifacts/inits/*.pt
 *.pt
 _superseded/
@@ -18,4 +18,5 @@ _superseded/
 # Saídas locais
 .pytest_cache/
 *.log
+!results/**/*.log
 nohup.out
