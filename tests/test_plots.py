@@ -265,3 +265,32 @@ def test_plot_script_refuses_tables_that_are_not_from_the_test_split(tmp_path, r
     r = run_script("plot", "--tables", tables, "--campaign", tmp_path / "campaign.csv")
     assert r.returncode == 1 and "erro:" in r.stderr and "diagnostics_test.csv" in r.stderr
     assert not (run_script.results_dir / "figures").exists()
+
+
+# --- legibilidade (título, cor do rótulo, notação dos parâmetros, condição u100) ---
+
+def test_ablation_grid_text_contrasts_with_cell():
+    value = {(0.5, "small"): .04, (1.0, "small"): .002, (0.5, "large"): -.04, (1.0, "large"): .01}
+    ax = plot_ablation_grid(_decoy_gap(lambda u, s: value[u, s])).axes[0]
+    color = {t.get_position(): t.get_color() for t in ax.texts}
+    assert color[(0, 0)] == "white"     # azul-escuro (extremo da escala)
+    assert color[(1, 0)] == "white"     # vermelho-escuro
+    assert color[(0, 1)] == "black"     # quase branco (perto de zero)
+
+
+def test_ablation_grid_title_fits_in_figure():
+    fig = plot_ablation_grid(_gap())
+    fig.canvas.draw()
+    box = fig.axes[0].title.get_window_extent()
+    assert box.x0 >= 0 and box.x1 <= fig.bbox.width
+
+
+def test_param_counts_use_megas_without_thousands_comma():
+    grid = [t.get_text() for t in plot_ablation_grid(_gap()).axes[0].get_xticklabels()]
+    gap = [t.get_text() for t in plot_gap_vs_params(_gap()).axes[0].get_xticklabels()]
+    assert grid == ["small (1,23 M)", "large (4,90 M)"] and gap == ["1,23 M", "4,90 M"]
+
+
+def test_label_efficiency_title_states_u100_condition():
+    title = plot_label_efficiency(_main(), "small").axes[0].get_title()
+    assert "100% dos dados não rotulados" in title

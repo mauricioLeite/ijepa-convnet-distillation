@@ -24,6 +24,21 @@ def params_by_size():
     return {s: count_parameters(make_student(s)) for s in P.SIZES}
 
 
+def _params_label(n):
+    """Parâmetros em milhões com vírgula decimal ("1,23 M"): sem separador de milhar ambíguo."""
+    return f"{n / 1e6:.2f} M".replace(".", ",")
+
+
+def _text_color(rgba):
+    """Preto ou branco, o de maior contraste (WCAG) com o fundo `rgba`."""
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgba[:3]]
+    luminance = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+    return "black" if (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) else "white"
+
+
+U100_NOTE = "B e C: 100% dos dados não rotulados"
+
+
 def _yerr(std):
     """Barras de erro; sem barra onde o desvio é NaN (um único seed)."""
     return None if std.isna().all() else std.fillna(0)
@@ -57,7 +72,7 @@ def plot_label_efficiency(main, size):
     ax.minorticks_off()
     ax.set_xlabel("fração rotulada (escala log)")
     ax.set_ylabel("acurácia no teste (SVM linear)")
-    ax.set_title(f"Eficiência de rótulos, estudante {size}")
+    ax.set_title(f"Eficiência de rótulos, estudante {size}\n({U100_NOTE})")
     if ax.get_legend_handles_labels()[0]:
         ax.legend()
     fig.tight_layout()
@@ -80,11 +95,11 @@ def plot_gap_vs_params(gap):
                     label=f"{frac:.0%} dos rótulos")
     ax.axhline(0, color="black", linewidth=0.8)
     ax.set_xscale("log")
-    ax.set_xticks(list(params.values()), [f"{p:,}" for p in params.values()])
+    ax.set_xticks(list(params.values()), [_params_label(p) for p in params.values()])
     ax.minorticks_off()
     ax.set_xlabel("parâmetros do estudante (escala log)")
     ax.set_ylabel("ganho C − B (acurácia, SVM linear)")
-    ax.set_title("Ganho da destilação sobre o VICReg")
+    ax.set_title("Ganho da destilação sobre o VICReg\n(100% dos dados não rotulados)")
     if ax.get_legend_handles_labels()[0]:
         ax.legend()
     fig.tight_layout()
@@ -108,14 +123,14 @@ def plot_ablation_grid(gap):
                 texts[i, j] = f"{r.gap_mean:+.3f}" + ("" if np.isnan(r.gap_std) else f" ± {r.gap_std:.3f}")
     fig, ax = plt.subplots(figsize=(5, 4))
     limit = np.nanmax(np.abs(values)) if texts else 1.0
-    ax.imshow(np.ma.masked_invalid(values), cmap="RdBu", vmin=-limit, vmax=limit)  # azul: C melhor que B
+    image = ax.imshow(np.ma.masked_invalid(values), cmap="RdBu", vmin=-limit, vmax=limit)  # azul: C melhor que B
     for (i, j), text in texts.items():
-        ax.text(j, i, text, ha="center", va="center")
-    ax.set_xticks(range(len(sizes)), [f"{s} ({params[s]:,})" for s in sizes])
+        ax.text(j, i, text, ha="center", va="center", color=_text_color(image.to_rgba(values[i, j])))
+    ax.set_xticks(range(len(sizes)), [f"{s} ({_params_label(params[s])})" for s in sizes])
     ax.set_yticks(range(len(fracs)), [f"{u:.0%}" for u in fracs])
     ax.set_xlabel("estudante (parâmetros)")
     ax.set_ylabel("fração de dados não rotulados")
-    ax.set_title("Ganho C − B, 100% dos rótulos (média ± desvio entre seeds)")
+    ax.set_title("Ganho C − B, 100% dos rótulos\n(média ± desvio entre seeds)")
     fig.tight_layout()
     return fig
 
