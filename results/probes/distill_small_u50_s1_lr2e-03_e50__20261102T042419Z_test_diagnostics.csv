@@ -1,0 +1,2 @@
+encoder_id,kind,size,seed,unlabeled_frac,split,knn,dim_std,nmi,ari,created_at
+distill_small_u50_s1_lr2e-03_e50__20261102T042419Z,distill,small,1,0.5,test,0.9124074074074074,0.03677535057067871,0.6567332017836114,0.5850590918387736,20261122T200059Z

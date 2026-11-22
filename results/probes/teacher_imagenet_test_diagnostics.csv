@@ -1,0 +1,2 @@
+encoder_id,kind,size,seed,unlabeled_frac,split,knn,dim_std,nmi,ari,created_at
+teacher_imagenet,teacher,,,,test,0.9062962962962963,0.011740811169147491,0.4966328489779413,0.36423223852575526,20261122T200303Z

@@ -1,0 +1,2 @@
+encoder_id,kind,size,seed,unlabeled_frac,split,knn,dim_std,nmi,ari,created_at
+vicreg_large_u100_s0_lr2e-03_e50__20261117T204052Z,vicreg,large,0,1.0,test,0.9148148148148149,0.032973118126392365,0.6377456580499968,0.574795431941341,20261122T195957Z

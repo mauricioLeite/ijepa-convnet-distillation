@@ -1,0 +1,366 @@
+log: results/run_all_20261122T192559Z.log
+python scripts/probe.py run --encoder-id vicreg_large_u50_s0_lr2e-03_e50__20261102T024511Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7350
+            linear    0.8249
+            rbf       0.7873
+0.10        knn       0.8325
+            linear    0.9128
+            rbf       0.8974
+0.50        knn       0.8706
+            linear    0.9386
+            rbf       0.9324
+1.00        knn       0.8848
+            linear    0.9448
+            rbf       0.9406
+python scripts/probe.py run --encoder-id distill_large_u50_s0_lr2e-03_e50__20261102T065625Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7638
+            linear    0.8621
+            rbf       0.8467
+0.10        knn       0.8712
+            linear    0.9331
+            rbf       0.9345
+0.50        knn       0.9084
+            linear    0.9551
+            rbf       0.9577
+1.00        knn       0.9226
+            linear    0.9609
+            rbf       0.9585
+python scripts/probe.py run --encoder-id vicreg_large_u50_s1_lr2e-03_e50__20261102T025642Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7337
+            linear    0.8272
+            rbf       0.7931
+0.10        knn       0.8336
+            linear    0.9137
+            rbf       0.8975
+0.50        knn       0.8733
+            linear    0.9393
+            rbf       0.9327
+1.00        knn       0.8833
+            linear    0.9472
+            rbf       0.9363
+python scripts/probe.py run --encoder-id distill_large_u50_s1_lr2e-03_e50__20261102T081527Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7649
+            linear    0.8669
+            rbf       0.8482
+0.10        knn       0.8716
+            linear    0.9333
+            rbf       0.9329
+0.50        knn       0.9096
+            linear    0.9527
+            rbf       0.9563
+1.00        knn       0.9198
+            linear    0.9567
+            rbf       0.9574
+python scripts/probe.py run --encoder-id vicreg_large_u100_s0_lr2e-03_e50__20261117T204052Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7948
+            linear    0.8694
+            rbf       0.8483
+0.10        knn       0.8775
+            linear    0.9315
+            rbf       0.9302
+0.50        knn       0.9064
+            linear    0.9529
+            rbf       0.9538
+1.00        knn       0.9148
+            linear    0.9578
+            rbf       0.9543
+python scripts/probe.py run --encoder-id distill_large_u100_s0_lr2e-03_e50__20261118T051629Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.8068
+            linear    0.8846
+            rbf       0.8728
+0.10        knn       0.8948
+            linear    0.9473
+            rbf       0.9463
+0.50        knn       0.9250
+            linear    0.9615
+            rbf       0.9680
+1.00        knn       0.9333
+            linear    0.9680
+            rbf       0.9674
+python scripts/probe.py run --encoder-id vicreg_large_u100_s1_lr2e-03_e50__20261117T210245Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7945
+            linear    0.8651
+            rbf       0.8469
+0.10        knn       0.8760
+            linear    0.9335
+            rbf       0.9289
+0.50        knn       0.9086
+            linear    0.9523
+            rbf       0.9544
+1.00        knn       0.9169
+            linear    0.9576
+            rbf       0.9550
+python scripts/probe.py run --encoder-id distill_large_u100_s1_lr2e-03_e50__20261118T075541Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.8058
+            linear    0.8914
+            rbf       0.8785
+0.10        knn       0.8967
+            linear    0.9470
+            rbf       0.9495
+0.50        knn       0.9249
+            linear    0.9659
+            rbf       0.9690
+1.00        knn       0.9369
+            linear    0.9698
+            rbf       0.9704
+python scripts/probe.py run --encoder-id vicreg_small_u50_s0_lr2e-03_e50__20261102T022731Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7162
+            linear    0.8198
+            rbf       0.7777
+0.10        knn       0.8181
+            linear    0.9016
+            rbf       0.8867
+0.50        knn       0.8627
+            linear    0.9239
+            rbf       0.9250
+1.00        knn       0.8759
+            linear    0.9320
+            rbf       0.9283
+python scripts/probe.py run --encoder-id distill_small_u50_s0_lr2e-03_e50__20261102T030815Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7581
+            linear    0.8563
+            rbf       0.8411
+0.10        knn       0.8700
+            linear    0.9288
+            rbf       0.9261
+0.50        knn       0.9065
+            linear    0.9476
+            rbf       0.9535
+1.00        knn       0.9213
+            linear    0.9539
+            rbf       0.9559
+python scripts/probe.py run --encoder-id vicreg_small_u50_s1_lr2e-03_e50__20261102T023321Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7069
+            linear    0.8177
+            rbf       0.7773
+0.10        knn       0.8151
+            linear    0.9037
+            rbf       0.8919
+0.50        knn       0.8579
+            linear    0.9256
+            rbf       0.9280
+1.00        knn       0.8707
+            linear    0.9315
+            rbf       0.9343
+python scripts/probe.py run --encoder-id distill_small_u50_s1_lr2e-03_e50__20261102T042419Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7585
+            linear    0.8502
+            rbf       0.8402
+0.10        knn       0.8660
+            linear    0.9262
+            rbf       0.9260
+0.50        knn       0.9022
+            linear    0.9462
+            rbf       0.9486
+1.00        knn       0.9124
+            linear    0.9507
+            rbf       0.9513
+python scripts/probe.py run --encoder-id vicreg_small_u50_s2_lr2e-03_e50__20261102T023915Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7258
+            linear    0.8242
+            rbf       0.7919
+0.10        knn       0.8320
+            linear    0.9030
+            rbf       0.8954
+0.50        knn       0.8695
+            linear    0.9293
+            rbf       0.9286
+1.00        knn       0.8809
+            linear    0.9326
+            rbf       0.9363
+python scripts/probe.py run --encoder-id distill_small_u50_s2_lr2e-03_e50__20261102T054023Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7564
+            linear    0.8584
+            rbf       0.8449
+0.10        knn       0.8645
+            linear    0.9280
+            rbf       0.9294
+0.50        knn       0.9031
+            linear    0.9481
+            rbf       0.9490
+1.00        knn       0.9119
+            linear    0.9530
+            rbf       0.9522
+python scripts/probe.py run --encoder-id vicreg_small_u100_s0_lr2e-03_e50__20261117T200826Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7807
+            linear    0.8525
+            rbf       0.8401
+0.10        knn       0.8674
+            linear    0.9225
+            rbf       0.9233
+0.50        knn       0.9000
+            linear    0.9443
+            rbf       0.9464
+1.00        knn       0.9094
+            linear    0.9491
+            rbf       0.9498
+python scripts/probe.py run --encoder-id distill_small_u100_s0_lr2e-03_e50__20261117T212441Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7937
+            linear    0.8726
+            rbf       0.8620
+0.10        knn       0.8851
+            linear    0.9369
+            rbf       0.9400
+0.50        knn       0.9152
+            linear    0.9551
+            rbf       0.9602
+1.00        knn       0.9254
+            linear    0.9598
+            rbf       0.9606
+python scripts/probe.py run --encoder-id vicreg_small_u100_s1_lr2e-03_e50__20261117T201918Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7759
+            linear    0.8577
+            rbf       0.8344
+0.10        knn       0.8650
+            linear    0.9248
+            rbf       0.9225
+0.50        knn       0.8989
+            linear    0.9455
+            rbf       0.9491
+1.00        knn       0.9113
+            linear    0.9472
+            rbf       0.9519
+python scripts/probe.py run --encoder-id distill_small_u100_s1_lr2e-03_e50__20261117T235829Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7925
+            linear    0.8802
+            rbf       0.8652
+0.10        knn       0.8885
+            linear    0.9377
+            rbf       0.9416
+0.50        knn       0.9186
+            linear    0.9543
+            rbf       0.9607
+1.00        knn       0.9300
+            linear    0.9587
+            rbf       0.9622
+python scripts/probe.py run --encoder-id vicreg_small_u100_s2_lr2e-03_e50__20261117T203009Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7821
+            linear    0.8562
+            rbf       0.8399
+0.10        knn       0.8688
+            linear    0.9251
+            rbf       0.9217
+0.50        knn       0.8983
+            linear    0.9446
+            rbf       0.9462
+1.00        knn       0.9120
+            linear    0.9517
+            rbf       0.9498
+python scripts/probe.py run --encoder-id distill_small_u100_s2_lr2e-03_e50__20261118T024306Z --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7881
+            linear    0.8767
+            rbf       0.8635
+0.10        knn       0.8858
+            linear    0.9378
+            rbf       0.9416
+0.50        knn       0.9183
+            linear    0.9573
+            rbf       0.9617
+1.00        knn       0.9280
+            linear    0.9631
+            rbf       0.9631
+python scripts/probe.py run --encoder-id random_small_s0 --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.4670
+            linear    0.5275
+            rbf       0.5452
+0.10        knn       0.6023
+            linear    0.6404
+            rbf       0.6825
+0.50        knn       0.6726
+            linear    0.6806
+            rbf       0.7404
+1.00        knn       0.6935
+            linear    0.6924
+            rbf       0.7456
+python scripts/probe.py run --encoder-id random_small_s1 --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.4475
+            linear    0.5081
+            rbf       0.5269
+0.10        knn       0.5904
+            linear    0.6324
+            rbf       0.6588
+0.50        knn       0.6606
+            linear    0.6665
+            rbf       0.7191
+1.00        knn       0.6822
+            linear    0.6761
+            rbf       0.7248
+python scripts/probe.py run --encoder-id random_small_s2 --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.4343
+            linear    0.5335
+            rbf       0.5211
+0.10        knn       0.5765
+            linear    0.6372
+            rbf       0.6706
+0.50        knn       0.6506
+            linear    0.6746
+            rbf       0.7291
+1.00        knn       0.6772
+            linear    0.6857
+            rbf       0.7330
+python scripts/probe.py run --encoder-id random_large_s0 --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.4501
+            linear    0.5514
+            rbf       0.5348
+0.10        knn       0.6039
+            linear    0.6544
+            rbf       0.6817
+0.50        knn       0.6793
+            linear    0.6967
+            rbf       0.7439
+1.00        knn       0.7031
+            linear    0.7135
+            rbf       0.7474
+python scripts/probe.py run --encoder-id random_large_s1 --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.4392
+            linear    0.5412
+            rbf       0.5303
+0.10        knn       0.5906
+            linear    0.6579
+            rbf       0.6807
+0.50        knn       0.6714
+            linear    0.6965
+            rbf       0.7398
+1.00        knn       0.6957
+            linear    0.7139
+            rbf       0.7435
+python scripts/probe.py run --encoder-id teacher_imagenet --split test --svm-params artifacts/svm_params.json
+label_frac  probe 
+0.01        knn       0.7331
+            linear    0.8683
+            rbf       0.8380
+0.10        knn       0.8530
+            linear    0.9496
+            rbf       0.9440
+0.50        knn       0.8940
+            linear    0.9665
+            rbf       0.9681
+1.00        knn       0.9063
+            linear    0.9707
+            rbf       0.9702
+etapa 'probes' concluída (pulados: 0)
