@@ -19,8 +19,9 @@ relatório e rodada de reprodução) concluídas. Saídas finais:
 
 - tabelas CSV: `results/tables/20261122T200321Z/` (a regeneração
   `20261122T204323Z` é idêntica byte a byte);
-- figuras do relatório: `results/figures/20261129T003958Z/` (6 PNGs e
-  `tsne_coords.npz`);
+- figuras do relatório: `results/figures/20261129T191119Z/` (6 PNGs; o
+  `tsne_coords.npz` do painel t-SNE fica em
+  `results/figures/20261129T003958Z/`);
 - tabelas LaTeX do relatório: `results/latex/20261129T004646Z/` (11 `.tex` e
   `numbers.txt`).
 
@@ -353,7 +354,7 @@ deve bater, com `<tabelas>`, `<figuras>` e `<latex>` as pastas novas:
 
 ```bash
 for f in results/tables/20261122T200321Z/*.csv; do cmp "$f" results/tables/<tabelas>/$(basename "$f"); done
-(cd results/figures/20261129T003958Z && sha256sum *.png) | (cd results/figures/<figuras> && sha256sum -c)
+(cd results/figures/20261129T191119Z && sha256sum *.png) | (cd results/figures/<figuras> && sha256sum -c)
 diff -r results/latex/20261129T004646Z results/latex/<latex>
 ```
 
@@ -386,7 +387,7 @@ orçamento de novo):
   chaves.
 - `aggregate.py` sobre os probes salvos: os 5 CSVs iguais byte a byte
   (`results/tables/20261122T204323Z/` = `20261122T200321Z/`). As figuras de
-  `results/figures/20261129T003958Z/` têm o mesmo sha256 das do relatório, e
+  `results/figures/20261129T191119Z/` têm o mesmo sha256 das do relatório, e
   os 11 `.tex` de `results/latex/20261129T004646Z/` são iguais aos do
   relatório, exceto a linha de comentário de origem.
 - Não reexecutados: os outros 19 treinos, a extração de features, a seleção
