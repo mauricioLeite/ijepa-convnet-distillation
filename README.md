@@ -15,15 +15,7 @@ Python, uv e todas as dependências executam dentro do contêiner Docker; não
 ## Estado atual
 
 Construção (etapas 0–5), fase E (experimentos, E3–E12) e fase R (insumos do
-relatório e rodada de reprodução) concluídas. Saídas finais:
-
-- tabelas CSV: `results/tables/20261122T200321Z/` (a regeneração
-  `20261122T204323Z` é idêntica byte a byte);
-- figuras do relatório: `results/figures/20261129T191119Z/` (6 PNGs; o
-  `tsne_coords.npz` do painel t-SNE fica em
-  `results/figures/20261129T003958Z/`);
-- tabelas LaTeX do relatório: `results/latex/20261129T004646Z/` (11 `.tex` e
-  `numbers.txt`).
+relatório e rodada de reprodução) concluídas.
 
 Implementado, por etapa:
 
@@ -59,14 +51,14 @@ Decisões tomadas nas paradas P1–P3, antes da campanha:
   fixada antes: vence o maior k-NN em val; com diferença menor que 0,5 p.p.,
   fica `imagenet`. A diferença foi de 0,96 p.p.
 - **P2, orçamento: professor online, sem cache de views nem de alvos,
-  50 épocas, batch 256.** Benchmarks em `results/benchmark/` (batch 256,
+  50 épocas, batch 256.** Benchmarks medidos na campanha (batch 256,
   bf16): no estudante pequeno, o passo de C leva 2,59 s contra 0,16 s do de
   B, dominado pelo professor (cerca de 101 img/s a 224 px). A projeção, 26,5 h
   de GPU de treino, cabia no limite de 50 h; o medido foi 25,68 h (campanha,
-  pilotos e grade; `numbers.txt` da pasta LaTeX final).
+  pilotos e grade).
 - **P3, learning rate: 2e-3 para B e C.** Grade de 20 épocas no estudante
-  pequeno, seed 0, 100% dos dados (runs `*_e20_pilot__*` e `*_e20_grid__*` em
-  `results/runs/`), `knn_val` na época 20:
+  pequeno, seed 0, 100% dos dados (pilotos e grade, passo 8 do mapa),
+  `knn_val` na época 20, medidos na campanha:
 
   | lr | B | C | média |
   |---|---:|---:|---:|
@@ -78,14 +70,14 @@ Decisões tomadas nas paradas P1–P3, antes da campanha:
   Regra fixada antes do ponto 4e-3: maior média; diferença menor que 0,2 p.p.
   é empate, decidido pelo melhor B e depois pelo menor lr. 2e-3 vence 1e-3
   por 0,86 p.p. Acima de 2e-3 os métodos divergem: C ainda melhora em 4e-3 e
-  B piora.
+  B piora. O default de `train.py` continua 1e-3 (`protocol.LR`): o lr da
+  campanha é passado explicitamente nos comandos.
 
 O registro detalhado de cada execução (comando, duração, números
-conferidos) é nota local em `docs/`. No repositório, a proveniência está em
-`results/execucoes.jsonl` (uma linha por execução de script, com commit e
-estado do código), no `run.json` e no `train.log` de cada run e nos logs de
-console de `results/campaign_logs/`, `results/pilot_logs/` e
-`results/grid_logs/`.
+conferidos) é nota local em `docs/`. Os scripts gravam a proveniência em
+`results/` (não versionado): `results/execucoes.jsonl` (uma linha por
+execução de script, com commit e estado do código), o `run.json` e o
+`train.log` de cada run e o log de cada `run_all.sh`.
 
 Artefatos versionados em `artifacts/`:
 
@@ -96,10 +88,14 @@ Artefatos versionados em `artifacts/`:
   de 10.000 do SVM RBF), relativos ao treino.
 - `inits/SHA256SUMS`: hashes das inicializações pareadas
   `init_{size}_{seed}.pt` (os `.pt` ficam fora do Git).
-- `svm_params.json`: C/γ congelados, escolhidos por CV no B pequeno, seed 0,
-  100% dos dados: `linear_C` 0,1, `rbf_C` 10, `rbf_gamma` `scale`.
-- `campaign.csv`: manifesto da campanha com 26 encoders (10 VICReg,
-  10 distilação, 5 aleatórios, 1 professor).
+
+Gerados nos passos 10 e 12 do mapa, fora do Git:
+
+- `campaign.csv` (passo 10): manifesto da campanha com 26 encoders
+  (10 VICReg, 10 distilação, 5 aleatórios, 1 professor).
+- `svm_params.json` (passo 12): C/γ congelados, escolhidos por CV no B
+  pequeno, seed 0, 100% dos dados. Resultado esperado: `linear_C` 0,1,
+  `rbf_C` 10, `rbf_gamma` `scale`.
 
 | split | imagens |
 |---|---|
@@ -107,11 +103,11 @@ Artefatos versionados em `artifacts/`:
 | val | 3240 |
 | test | 5400 |
 
-Saídas da campanha em `results/`, versionadas exceto checkpoints (`*.pt`) e
-features: `runs/<run_id>/` (sem `last.pt`/`final.pt`), `probes/`,
-`benchmark/`, `tables/<stamp>/`, `figures/<stamp>/`, `latex/<stamp>/`, logs
-e `execucoes.jsonl`. A avaliação final no teste é
-`results/tables/20261122T200321Z/`.
+Os scripts gravam as saídas em `results/`, fora do Git (só
+`results/.gitkeep` é versionado, para a pasta existir num clone):
+`runs/<run_id>/`, `probes/`, `benchmark/`, `tables/<stamp>/`,
+`figures/<stamp>/`, `latex/<stamp>/`, logs e `execucoes.jsonl`. As features
+ficam em `features/`, também fora do Git.
 
 ## Estrutura do código
 
@@ -120,7 +116,8 @@ src/        código importável; pasta simples, não instalável, sem __init__.p
   protocol.py  provenance.py  dataset/  models/  training/  evaluation/
 scripts/    únicos pontos de entrada (únicos com argparse e __main__)
 tests/      test_<módulo>.py, test_scripts.py, test_run_all.py, test_export_tables.py, test_integration.py
-artifacts/  insumos versionados (índices, SHA256SUMS, svm_params.json, campaign.csv)
+artifacts/  insumos versionados (índices, SHA256SUMS); recebe campaign.csv e svm_params.json gerados
+results/    saídas geradas pelos scripts, fora do Git
 docs/       notas locais (especificação, planos, decisões, registro), fora do Git
 ```
 
@@ -131,7 +128,7 @@ docs/       notas locais (especificação, planos, decisões, registro), fora do
 - Constantes do protocolo só em `src/protocol.py`; o que varia entre runs só
   nos argumentos de `scripts/train.py` (`TrainArgs`).
 - Scripts rodam como `docker compose exec app python scripts/<nome>.py`, a
-  partir de `code/`. Cada execução vira uma linha em
+  partir da raiz do repositório. Cada execução vira uma linha em
   `results/execucoes.jsonl`.
 - Nada é sobrescrito. Se a saída pedida já existe, o script não faz nada e
   sai com **código 3** ("já existe"); `scripts/run_all.sh` trata 3 como
@@ -148,7 +145,8 @@ docs/       notas locais (especificação, planos, decisões, registro), fora do
 - Docker Engine com Docker Compose.
 - GPU NVIDIA compatível com o PyTorch CUDA 13.0, driver compatível e NVIDIA
   Container Toolkit configurado no Docker. Em WSL2, o driver vem do Windows.
-- Para notebooks: VS Code com a extensão Dev Containers.
+- Opcional: VS Code com a extensão Dev Containers (veja "Dev Container no
+  VS Code").
 
 Não é necessário instalar CUDA Toolkit, Python, uv ou bibliotecas Python no
 host. O driver NVIDIA e a integração da GPU com Docker continuam sendo
@@ -158,7 +156,7 @@ e a [compatibilidade de drivers CUDA](https://docs.nvidia.com/deploy/cuda-compat
 
 ## Iniciar pelo terminal
 
-Execute os comandos nesta pasta (`code/`):
+Execute os comandos na raiz do repositório:
 
 ```bash
 docker compose up -d --build
@@ -186,25 +184,17 @@ LOCAL_UID=$(id -u) LOCAL_GID=$(id -g) docker compose up -d --build
 Use os mesmos valores ao reconstruir a imagem. Isso mantém os arquivos criados
 no diretório montado com o proprietário correto.
 
-## Notebooks no VS Code
+## Dev Container no VS Code
 
-1. Abra a pasta `code/` no VS Code.
-2. Execute **Dev Containers: Reopen in Container**.
-3. Abra `explore_dataset.ipynb` e selecione o ambiente Python
-   `/opt/venv/bin/python` como kernel.
-4. Execute as células normalmente; o EuroSAT será baixado para `data/`.
-
-O Dev Container usa o mesmo Dockerfile e serviço Compose do terminal. As
-extensões Python e Jupyter são instaladas no VS Code remoto; o kernel usa o
-`ipykernel` que já está no projeto. Não há servidor JupyterLab nem porta HTTP
-publicada. O nome antigo do kernel salvo no notebook não altera a seleção acima.
+Abra a raiz do repositório no VS Code e execute **Dev Containers: Reopen in
+Container**. O Dev Container usa o mesmo Dockerfile e serviço Compose do
+terminal, com `/opt/venv/bin/python` como interpretador.
 
 ## Mapa de execução
 
 Ordem completa, como foi executada na fase E. Todos os comandos são
-`docker compose exec app ...` a partir de `code/`. Para refazer a campanha
-num clone sem misturar com os resultados versionados, use a seção
-"Reproduzir a partir de um clone limpo".
+`docker compose exec app ...` a partir da raiz do repositório. Para refazer
+a campanha num clone, use a seção "Reproduzir a partir de um clone limpo".
 
 | passo | comando | produz |
 |---|---|---|
@@ -224,7 +214,7 @@ num clone sem misturar com os resultados versionados, use a seção
 | 13 | `bash scripts/run_all.sh --stage probes` e `bash scripts/run_all.sh --stage diagnose` | `results/probes/<encoder_id>_test.csv` e `_test_diagnostics.csv` |
 | 14 | `python scripts/aggregate.py --campaign artifacts/campaign.csv --split test` | `results/tables/<stamp>/` |
 | 15 | `python scripts/plot.py --tables results/tables/<stamp> --campaign artifacts/campaign.csv` | `results/figures/<stamp>/` (6 PNGs e `tsne_coords.npz`) |
-| 16 | `python scripts/export_tables.py --tables results/tables/<stamp> --benchmark results/benchmark/inference_20261101T183518Z.json --campaign artifacts/campaign.csv` | `results/latex/<stamp>/` (11 `.tex` e `numbers.txt`) |
+| 16 | `python scripts/export_tables.py --tables results/tables/<stamp> --benchmark results/benchmark/inference_<carimbo>.json --campaign artifacts/campaign.csv`, com o JSON do passo 5 | `results/latex/<stamp>/` (11 `.tex` e `numbers.txt`) |
 
 Paradas para decisão, sem as quais o passo seguinte não começa (resultado
 em "Estado atual"):
@@ -241,27 +231,28 @@ Observações:
   comando por vez, sob lock em `results/run_all.lock`, e grava
   `results/run_all_<stamp>.log` (dentro de `MO433_RESULTS_DIR`, se definida).
 - Se `train.py` encontra um run incompleto com a mesma configuração, sai
-  com código 1 e imprime o comando de `resume.py`, com um aviso: os runs
-  versionados em `results/runs/` não trazem `final.pt` nem `last.pt` e, num
-  clone, aparecem como incompletos. Não os retome; reproduza numa raiz nova.
-- Neste repositório os passos 2 e 3 saem com código 3, porque os índices, o
-  `SHA256SUMS` e os `.pt` já estão presentes. Num clone os `.pt` faltam:
-  `save_inits.py` sem argumentos os gera num temporário, confere contra o
+  com código 1 e imprime o comando de `resume.py`.
+- O passo 2 sai com código 3, porque os índices já estão versionados. Os
+  `.pt` do passo 3 ficam fora do Git, e num clone faltam: `save_inits.py`
+  sem argumentos os gera num temporário, confere contra o
   `SHA256SUMS` versionado e só então copia (código 0); hash divergente é
   erro (código 1) e nada é copiado.
-- `export_tables.py` lê só arquivos versionados: os CSVs, o JSON de
-  benchmark, o manifesto e os runs de `--runs` (padrão `results/runs/`), de
-  onde vêm a grade de lr e os custos de treino. A única constante externa é
+- `export_tables.py` lê os CSVs de `aggregate.py`, o JSON de benchmark de
+  inferência do passo 5 (`--benchmark`, obrigatório), o manifesto e os runs
+  de `--runs` (padrão `results/runs/`), de onde vêm a grade de lr e os
+  custos de treino. A grade sai dos pilotos e da grade do passo 8 (runs com
+  tag `pilot` e `grid`); sem eles, o script sai com erro. A única constante externa é
   o custo de pré-treino do I-JEPA citado no artigo (1.200 GPU-h).
 
 ## Reproduzir a partir de um clone limpo
 
-Refaz a campanha numa raiz nova, `repro/` (ignorada pelo Git), sem tocar nos
-resultados versionados. `MO433_RESULTS_DIR` e `MO433_FEATURES_DIR` desviam
-para lá runs, features, probes, tabelas, figuras e logs. A raiz precisa
-ficar dentro de `code/`, a única pasta montada no contêiner. Na RTX 5060 Ti
-da campanha, `u50` levou cerca de 7 h e `u100` cerca de 14 h; extração,
-probes e diagnósticos, menos de 1 h.
+Um clone traz `results/` vazio, então a campanha é refeita direto em
+`results/` e `features/` (fora do Git), com os caminhos padrão de
+`artifacts/`: `make_campaign.py` grava `artifacts/campaign.csv`,
+`probe.py select` grava `artifacts/svm_params.json`, e `run_all.sh`,
+`aggregate.py`, `plot.py` e `export_tables.py` os leem por padrão. Na RTX
+5060 Ti da campanha, `u50` levou cerca de 7 h e `u100` cerca de 14 h;
+extração, probes e diagnósticos, menos de 1 h.
 
 ```bash
 # contêiner (veja "Iniciar pelo terminal" para UID/GID diferentes de 1000)
@@ -277,134 +268,79 @@ docker compose exec app python -c "from torchvision.datasets import EuroSAT; ds 
 docker compose exec app python scripts/save_inits.py
 docker compose exec app sh -c "cd artifacts/inits && sha256sum -c SHA256SUMS"
 
-# raiz de reprodução para todos os comandos seguintes (bash ou zsh)
-repro() { docker compose exec -e MO433_RESULTS_DIR=repro/results -e MO433_FEATURES_DIR=repro/features app "$@"; }
+# atalho para os comandos seguintes (bash ou zsh)
+app() { docker compose exec app "$@"; }
+
+# passos 5 e 8: benchmark de inferência, pilotos e grade de lr (só para o LaTeX)
+app python scripts/benchmark.py --what inference --encoders random_small random_large teacher --batch 256
+for m in vicreg distill; do app python scripts/train.py --method $m --size small --seed 0 --epochs 20 --tag pilot; done
+for lr in 5e-4 2e-3 4e-3; do for m in vicreg distill; do app python scripts/train.py --method $m --size small --seed 0 --epochs 20 --lr $lr --tag grid; done; done
 
 # 20 treinos; lr explícito, porque o default de train.py é 1e-3
-repro bash scripts/run_all.sh --stage u50 --lr 2e-3 --epochs 50
-repro bash scripts/run_all.sh --stage u100 --lr 2e-3 --epochs 50
+app bash scripts/run_all.sh --stage u50 --lr 2e-3 --epochs 50
+app bash scripts/run_all.sh --stage u100 --lr 2e-3 --epochs 50
 
-# manifesto novo: os run_id trazem carimbos novos
-repro python scripts/make_campaign.py --out repro/campaign.csv
+# manifesto: artifacts/campaign.csv
+app python scripts/make_campaign.py
 
-# features, C/γ, probes e diagnósticos
-repro bash scripts/run_all.sh --stage extract --campaign repro/campaign.csv
-repro python scripts/probe.py select --campaign repro/campaign.csv --out repro/svm_params.json
-repro bash scripts/run_all.sh --stage probes --campaign repro/campaign.csv --svm-params repro/svm_params.json
-repro bash scripts/run_all.sh --stage diagnose --campaign repro/campaign.csv
+# features, C/γ (artifacts/svm_params.json), probes e diagnósticos
+app bash scripts/run_all.sh --stage extract
+app python scripts/probe.py select --campaign artifacts/campaign.csv
+app bash scripts/run_all.sh --stage probes
+app bash scripts/run_all.sh --stage diagnose
 
-# tabelas, figuras e LaTeX; <tabelas> é a pasta que aggregate.py imprime
-repro python scripts/aggregate.py --campaign repro/campaign.csv --split test
-repro python scripts/plot.py --tables repro/results/tables/<tabelas> --campaign repro/campaign.csv
-repro python scripts/export_tables.py --tables repro/results/tables/<tabelas> --benchmark results/benchmark/inference_20261101T183518Z.json --campaign artifacts/campaign.csv --runs results/runs
-
-# comparação com a campanha (sem saída = iguais)
-for f in main gap by_seed; do cmp repro/results/tables/<tabelas>/$f.csv results/tables/20261122T200321Z/$f.csv; done
+# tabelas, figuras e LaTeX; <tabelas> é a pasta que aggregate.py imprime e
+# <carimbo> o do JSON de benchmark do passo 5
+app python scripts/aggregate.py --campaign artifacts/campaign.csv --split test
+app python scripts/plot.py --tables results/tables/<tabelas> --campaign artifacts/campaign.csv
+app python scripts/export_tables.py --tables results/tables/<tabelas> --benchmark results/benchmark/inference_<carimbo>.json --campaign artifacts/campaign.csv
 ```
 
+- Os passos 5 e 8 (cerca de 4,4 h de GPU para pilotos e grade) são
+  obrigatórios para as tabelas LaTeX: `export_tables.py` exige
+  `--benchmark` e sai com erro sem a grade de lr completa em
+  `results/runs/`. Para só os CSVs e as figuras, podem ser pulados.
 - Acrescente `--dry-run` a qualquer `run_all.sh` para ver os comandos sem
-  executar nada: 10 por etapa de treino, 26 por etapa de avaliação; em
-  `extract`, os runs são lidos de `repro/results/runs/`. Para sessões longas,
-  acrescente `-d` ao `docker compose exec` da função, que libera o terminal;
-  o log fica em `repro/results/run_all_<stamp>.log`.
-- `run_all.sh` treina sem tag, como a campanha. Não use `--tag repro`: runs
-  com tag ficam fora do manifesto, e `repro` já é a tag do run versionado
-  da rodada de reprodução.
-- Se um treino for interrompido, rode de novo o mesmo comando `repro ...`; o
-  `resume.py` sugerido para um run de `repro/results/runs/` é o caminho
-  certo. Não siga a sugestão para runs de `results/runs/` (aparece se o
-  comando rodar sem as variáveis): os versionados não têm checkpoints.
-- `repro/svm_params.json` deve repetir `linear_C` 0,1, `rbf_C` 10 e
-  `rbf_gamma` `scale` de `artifacts/svm_params.json`; o `encoder_id` de
-  referência muda com o carimbo.
-- `per_run.csv` e `diagnostics_test.csv` trazem `encoder_id` (com carimbo) e
-  `created_at`, por isso diferem por construção; a comparação usa `main.csv`,
-  `gap.csv` e `by_seed.csv`.
-- No `export_tables.py`, os CSVs são os novos e a grade de lr e os custos
-  vêm dos runs versionados (`--campaign artifacts/campaign.csv --runs
-  results/runs`), porque a grade não é refeita e o tempo de relógio depende
-  da máquina. Com CSVs iguais, os 11 `.tex` devem sair iguais aos de
-  `results/latex/20261129T004646Z/` (`numbers.txt` difere na linha que
-  registra a pasta de tabelas). Com `--campaign repro/campaign.csv`
-  e os runs de `repro/`, o script sai com erro se a grade não tiver sido
-  refeita.
+  executar nada: 10 por etapa de treino, 26 por etapa de avaliação. Para
+  sessões longas, acrescente `-d` ao `docker compose exec` da função, que
+  libera o terminal; o log fica em `results/run_all_<stamp>.log`.
+- `run_all.sh` treina sem tag, como a campanha. Não acrescente `--tag`:
+  runs com tag ficam fora do manifesto (as tags `pilot` e `grid` são só do passo
+  8).
+- Se um treino for interrompido, rode de novo o mesmo comando; `train.py`
+  imprime o `resume.py` do run incompleto.
+- `artifacts/svm_params.json` deve trazer `linear_C` 0,1, `rbf_C` 10 e
+  `rbf_gamma` `scale`; o `encoder_id` de referência traz o carimbo do run
+  novo.
+- `plot.py` sem `--tsne-coords` recalcula o t-SNE a partir das features do
+  passo 11 e grava `tsne_coords.npz` junto das 6 PNGs. Use o mesmo
+  manifesto que gerou as tabelas; tabelas de outro split ou de outros
+  encoders são recusadas.
+- Compare `main.csv` e `gap.csv` com o "Critério de reprodução".
+  `per_run.csv` e `diagnostics_test.csv` trazem `encoder_id` (com carimbo)
+  e `created_at`, que mudam a cada execução.
 
-Opcionais, porque refazem decisões e não resultados (passos 4, 5, 7 e 8 do
-mapa, com `repro` no lugar de `docker compose exec app`):
+Opcionais, porque refazem decisões e não resultados (passos 4 e 7 do mapa):
 
 - `compare_teacher_norm.py` (P1);
-- `benchmark.py --what inference ...` e `--what train ...` (P2);
-- pilotos (`train.py --epochs 20 --tag pilot`, lr 1e-3) e grade
-  (`--tag grid` com `--lr 5e-4`, `2e-3` e `4e-3`), B e C no estudante
-  pequeno, seed 0 (P3); cerca de 4,4 h de GPU.
-
-## Regenerar figuras e tabelas do relatório sem GPU
-
-Sem treinar, sem features e sem checkpoints, só com arquivos versionados:
-
-```bash
-docker compose exec app python scripts/aggregate.py --campaign artifacts/campaign.csv --split test
-docker compose exec app python scripts/plot.py --tables results/tables/20261122T200321Z --campaign artifacts/campaign.csv --tsne-coords results/figures/20261129T003958Z/tsne_coords.npz
-docker compose exec app python scripts/export_tables.py --tables results/tables/20261122T200321Z --benchmark results/benchmark/inference_20261101T183518Z.json --campaign artifacts/campaign.csv
-```
-
-Cada comando cria uma pasta nova com carimbo UTC em `results/tables/`,
-`results/figures/` e `results/latex/`; as anteriores ficam intactas. O que
-deve bater, com `<tabelas>`, `<figuras>` e `<latex>` as pastas novas:
-
-```bash
-for f in results/tables/20261122T200321Z/*.csv; do cmp "$f" results/tables/<tabelas>/$(basename "$f"); done
-(cd results/figures/20261129T191119Z && sha256sum *.png) | (cd results/figures/<figuras> && sha256sum -c)
-diff -r results/latex/20261129T004646Z results/latex/<latex>
-```
-
-- `aggregate.py`: os 5 CSVs iguais byte a byte aos da avaliação final. Lê só
-  o manifesto, o `config.json` dos runs e os CSVs de `results/probes/`.
-- `plot.py --tsne-coords`: as 6 PNGs com o mesmo sha256 das figuras do
-  relatório. O painel t-SNE vem das coordenadas salvas; o `.npz` não é
-  regravado. Sem features e sem `--tsne-coords`, grava só as 5 figuras dos
-  CSVs, avisa que o t-SNE foi pulado e sai com código 0. Com features locais
-  (passo 11, que exige os `final.pt`), recalcula o t-SNE e grava
-  `tsne_coords.npz`. Use o mesmo manifesto que gerou as tabelas; tabelas de
-  outro split ou de outros encoders são recusadas.
-- `export_tables.py`: `diff -r` vazio, inclusive `numbers.txt`, desde que
-  os argumentos sejam os mesmos (ele registra os caminhos de entrada).
+- `benchmark.py --what train ...` (P2).
 
 ## Critério de reprodução
-
-Rodada feita depois da campanha, sem repetir a campanha inteira (custaria o
-orçamento de novo):
-
-- Treino integral de B pequeno, seed 0, 100%, lr 2e-3, 50 épocas
-  (`results/runs/vicreg_small_u100_s0_lr2e-03_e50_repro__20261122T204421Z`):
-  `metrics.csv` idêntico ao do run da campanha
-  (`vicreg_small_u100_s0_lr2e-03_e50__20261117T200826Z`) nas 50 épocas, em
-  todas as colunas exceto `timestamp` e `time_s`; loss final
-  17,681714554907572 e `knn_val` 0,9157 nos dois.
-- Num clone limpo: `save_inits.py` gerou um `SHA256SUMS` idêntico ao
-  versionado, e `make_fixed_indices.py --out-dir` gerou `splits.npz`,
-  `unlabeled50.npz` e `rbf_cap10k.npz` iguais aos versionados em todas as
-  chaves.
-- `aggregate.py` sobre os probes salvos: os 5 CSVs iguais byte a byte
-  (`results/tables/20261122T204323Z/` = `20261122T200321Z/`). As figuras de
-  `results/figures/20261129T191119Z/` têm o mesmo sha256 das do relatório, e
-  os 11 `.tex` de `results/latex/20261129T004646Z/` são iguais aos do
-  relatório, exceto a linha de comentário de origem.
-- Não reexecutados: os outros 19 treinos, a extração de features, a seleção
-  de C/γ, os probes e os diagnósticos.
 
 Regra:
 
 - **Ambiente de referência:** NVIDIA GeForce RTX 5060 Ti 16 GB, driver
-  617.42, CUDA 13.0, PyTorch 2.14.1+cu130 (campo `env` dos JSONs de
-  `results/benchmark/`; o `run.json` de cada run grava `torch` e `device`),
-  com a imagem deste `Dockerfile` e o `uv.lock`. Nele, a reprodução exige
-  `main.csv`, `gap.csv` e `by_seed.csv` iguais byte a byte (`cmp`).
+  617.42, CUDA 13.0, PyTorch 2.14.1+cu130 (o `run.json` de cada run grava
+  `torch` e `device`), com a imagem deste `Dockerfile` e o `uv.lock`. Nele,
+  o treino repete os bits (um treino refeito repetiu o `metrics.csv` da
+  campanha em todas as colunas exceto as de tempo), e a reprodução exige
+  que `main.csv` e `gap.csv` repitam as médias e os desvios entre seeds
+  reportados no relatório, nas casas decimais publicadas.
 - **Outro hardware ou driver:** kernels CUDA diferentes podem mudar os bits
   do treino, e a igualdade não é esperada. Critério declarado aqui, sem rodada
   feita fora da referência: cada `mean` de `main.csv` a no máximo 2 desvios
-  entre seeds (`std` da referência) ou 0,5 p.p., o que for maior, e
-  `gap_mean` de `gap.csv` positivo nas 48 células, como na referência
+  entre seeds (`std` reportado no relatório) ou 0,5 p.p., o que for maior,
+  e `gap_mean` de `gap.csv` positivo nas 48 células, como no relatório
   (+1,08 a +5,98 p.p.).
 
 ## Testes
@@ -415,8 +351,10 @@ docker compose exec app pytest -q -m gpu
 ```
 
 Marcadores: `gpu` (exige CUDA), `data` (exige EuroSAT em `data/`), `slow`
-(minutos ou mais). A suíte rápida coleta 258 dos 268 testes (10 `slow` ficam
-de fora). Num clone, rode antes o `save_inits.py`: sem os `.pt` de
+(minutos ou mais). A suíte rápida deixa de fora os 10 testes `slow`. Num
+clone, 1 teste dela é pulado: o de `tests/test_export_tables.py` que confere
+as tabelas de custo contra as entradas da campanha, porque `results/` não é
+versionado. Rode antes o `save_inits.py`: sem os `.pt` de
 inicialização, os testes que os leem falham.
 
 ## Conferir dados e índices
@@ -427,8 +365,8 @@ Ler os índices versionados, sem baixar dados nem gravar nada:
 docker compose exec app python -c "from dataset.splits import load_splits; s, subsets = load_splits(); print({k: len(v) for k, v in s.items()}); print({k: len(v) for k, v in subsets.items()})"
 ```
 
-Baixar o EuroSAT para `data/` (os scripts e o notebook também o baixam
-quando falta):
+Baixar o EuroSAT para `data/` (os scripts também o baixam quando
+falta):
 
 ```bash
 docker compose exec app python -c "from torchvision.datasets import EuroSAT; ds = EuroSAT(root='data', download=True); print(len(ds))"
@@ -451,7 +389,7 @@ extensões CUDA no código atual que exija uma imagem CUDA `devel`.
 
 O ambiente `/opt/venv` fica fora da montagem do código, seguindo a
 [orientação de integração do uv com Docker](https://docs.astral.sh/uv/guides/integration/docker/).
-Alterar um `.py` ou notebook não exige reconstrução. Após alterar dependências,
+Alterar um `.py` não exige reconstrução. Após alterar dependências,
 atualize o lock dentro do contêiner e reconstrua:
 
 ```bash
@@ -459,8 +397,8 @@ docker compose exec app uv lock
 docker compose up -d --build
 ```
 
-- Toda esta pasta é montada em `/workspace`: código, notebooks, `data/` e
-  `artifacts/` persistem no host.
+- Toda a raiz do repositório é montada em `/workspace`: código, `data/`,
+  `artifacts/`, `results/` e `features/` persistem no host.
 - O volume `model-cache` preserva os caches do Hugging Face, PyTorch e uv em
   `/home/vscode/.cache` entre recriações do contêiner.
 - O primeiro build baixa as dependências, incluindo vários GB de bibliotecas
