@@ -116,6 +116,22 @@ Duas saídas finais, as usadas no relatório, são versionadas:
 - `results/figures/20261129T003958Z/tsne_coords.npz`: as coordenadas do
   painel t-SNE.
 
+Com elas, as figuras do relatório são redesenhadas sem GPU, features nem
+checkpoints. O manifesto sai das 5 primeiras colunas de
+`diagnostics_test.csv`, idêntico byte a byte ao da campanha:
+
+```bash
+cut -d, -f1-5 results/tables/20261122T200321Z/diagnostics_test.csv > artifacts/campaign.csv
+docker compose exec app python scripts/plot.py --tables results/tables/20261122T200321Z --tsne-coords results/figures/20261129T003958Z/tsne_coords.npz
+```
+
+A pasta nova `results/figures/<stamp>/` repete byte a byte as 5 figuras do
+relatório (`ablation_grid.png`, `gap_vs_params.png`,
+`label_efficiency_small.png`, `label_efficiency_large.png` e
+`tsne_panel.png`); `label_efficiency.png` também sai, mas não entra no
+relatório. Apague esse `artifacts/campaign.csv` antes de refazer a campanha:
+`make_campaign.py` sai com código 3 se o arquivo já existe.
+
 ## Estrutura do código
 
 ```text
@@ -309,7 +325,10 @@ app python scripts/export_tables.py --tables results/tables/<tabelas> --benchmar
   `--benchmark` e sai com erro sem a grade de lr completa em
   `results/runs/`. Para só os CSVs e as figuras, podem ser pulados.
 - Acrescente `--dry-run` a qualquer `run_all.sh` para ver os comandos sem
-  executar nada: 10 por etapa de treino, 26 por etapa de avaliação. Para
+  executar nada: 10 por etapa de treino, 26 por etapa de avaliação. Num
+  clone limpo, o dry-run de `extract`, `probes` e `diagnose` exige um
+  manifesto: `artifacts/campaign.csv` (depois de `make_campaign.py`) ou
+  outro via `--campaign`. Para
   sessões longas, acrescente `-d` ao `docker compose exec` da função, que
   libera o terminal; o log fica em `results/run_all_<stamp>.log`.
 - `run_all.sh` treina sem tag, como a campanha. Não acrescente `--tag`:
@@ -359,7 +378,8 @@ docker compose exec app pytest -q -m gpu
 ```
 
 Marcadores: `gpu` (exige CUDA), `data` (exige EuroSAT em `data/`), `slow`
-(minutos ou mais). A suíte rápida deixa de fora os 10 testes `slow`. Num
+(minutos ou mais). A suíte rápida deixa de fora os 10 testes `slow`. Sem
+CUDA, exclua também os testes `gpu`: `pytest -q -m "not slow and not gpu"`. Num
 clone, 1 teste dela é pulado: o de `tests/test_export_tables.py` que confere
 as tabelas de custo contra as entradas da campanha, porque os runs e o
 benchmark de `results/` não são versionados. Rode antes o `save_inits.py`: sem os `.pt` de
