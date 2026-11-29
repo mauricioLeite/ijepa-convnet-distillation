@@ -1,8 +1,0 @@
-{
-  "encoder_id": "vicreg_small_u100_s0_lr2e-03_e50__20261117T200826Z",
-  "linear_C": 0.1,
-  "rbf_C": 10,
-  "rbf_gamma": "scale",
-  "created_at": "20261122T192551Z"
-}
-exit=0

@@ -10,7 +10,6 @@ __pycache__/
 
 # Artefatos pesados e regeneráveis
 features/
-results/*.lock
 artifacts/inits/*.pt
 *.pt
 _superseded/
@@ -18,8 +17,15 @@ _superseded/
 # Saídas locais
 .pytest_cache/
 *.log
-!results/**/*.log
 nohup.out
 
 # Raiz de reprodução (MO433_RESULTS_DIR/MO433_FEATURES_DIR apontando para cá)
 repro/
+
+# Saídas de execução (geradas pelos scripts; não versionar)
+results/*
+!results/.gitkeep
+artifacts/campaign.csv
+artifacts/svm_params.json
+bibliography/
+explore_dataset.ipynb

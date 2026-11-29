@@ -1,117 +1,0 @@
-log: results/run_all_20261122T191641Z.log
-python scripts/extract.py --run results/runs/vicreg_large_u50_s0_lr2e-03_e50__20261102T024511Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/distill_large_u50_s0_lr2e-03_e50__20261102T065625Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/vicreg_large_u50_s1_lr2e-03_e50__20261102T025642Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/distill_large_u50_s1_lr2e-03_e50__20261102T081527Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/vicreg_large_u100_s0_lr2e-03_e50__20261117T204052Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/distill_large_u100_s0_lr2e-03_e50__20261118T051629Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/vicreg_large_u100_s1_lr2e-03_e50__20261117T210245Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/distill_large_u100_s1_lr2e-03_e50__20261118T075541Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/vicreg_small_u50_s0_lr2e-03_e50__20261102T022731Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/distill_small_u50_s0_lr2e-03_e50__20261102T030815Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/vicreg_small_u50_s1_lr2e-03_e50__20261102T023321Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/distill_small_u50_s1_lr2e-03_e50__20261102T042419Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/vicreg_small_u50_s2_lr2e-03_e50__20261102T023915Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/distill_small_u50_s2_lr2e-03_e50__20261102T054023Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/vicreg_small_u100_s0_lr2e-03_e50__20261117T200826Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/distill_small_u100_s0_lr2e-03_e50__20261117T212441Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/vicreg_small_u100_s1_lr2e-03_e50__20261117T201918Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/distill_small_u100_s1_lr2e-03_e50__20261117T235829Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/vicreg_small_u100_s2_lr2e-03_e50__20261117T203009Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --run results/runs/distill_small_u100_s2_lr2e-03_e50__20261118T024306Z --splits train val test
-train: extraído
-val: extraído
-test: extraído
-python scripts/extract.py --kind random --size small --seed 0 --splits train val test
-train: já existe e confere
-val: já existe e confere
-test: já existe e confere
-nada feito: features/random_small_s0
-pulado (já existe)
-python scripts/extract.py --kind random --size small --seed 1 --splits train val test
-train: já existe e confere
-val: já existe e confere
-test: já existe e confere
-nada feito: features/random_small_s1
-pulado (já existe)
-python scripts/extract.py --kind random --size small --seed 2 --splits train val test
-train: já existe e confere
-val: já existe e confere
-test: já existe e confere
-nada feito: features/random_small_s2
-pulado (já existe)
-python scripts/extract.py --kind random --size large --seed 0 --splits train val test
-train: já existe e confere
-val: já existe e confere
-test: já existe e confere
-nada feito: features/random_large_s0
-pulado (já existe)
-python scripts/extract.py --kind random --size large --seed 1 --splits train val test
-train: já existe e confere
-val: já existe e confere
-test: já existe e confere
-nada feito: features/random_large_s1
-pulado (já existe)
-python scripts/extract.py --kind teacher --splits train val test
-Loading weights:   0%|          | 0/517 [00:00<?, ?it/s]Loading weights:  10%|▉         | 50/517 [00:00<00:00, 480.77it/s]Loading weights:  20%|█▉        | 101/517 [00:00<00:00, 485.88it/s]Loading weights:  29%|██▉       | 150/517 [00:00<00:00, 448.88it/s]Loading weights:  38%|███▊      | 196/517 [00:00<00:00, 404.53it/s]Loading weights:  46%|████▌     | 238/517 [00:00<00:00, 363.02it/s]Loading weights:  53%|█████▎    | 276/517 [00:00<00:00, 311.67it/s]Loading weights:  60%|█████▉    | 309/517 [00:00<00:00, 312.39it/s]Loading weights:  66%|██████▌   | 342/517 [00:00<00:00, 313.38it/s]Loading weights:  72%|███████▏  | 374/517 [00:01<00:00, 291.27it/s]Loading weights:  78%|███████▊  | 404/517 [00:01<00:00, 281.25it/s]Loading weights: 100%|██████████| 517/517 [00:01<00:00, 411.59it/s]
-train: já existe e confere
-val: já existe e confere
-test: extraído
-etapa 'extract' concluída (pulados: 5)
