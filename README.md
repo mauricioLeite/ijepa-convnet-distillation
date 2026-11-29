@@ -103,11 +103,18 @@ Gerados nos passos 10 e 12 do mapa, fora do Git:
 | val | 3240 |
 | test | 5400 |
 
-Os scripts gravam as saídas em `results/`, fora do Git (só
-`results/.gitkeep` é versionado, para a pasta existir num clone):
+Os scripts gravam as saídas em `results/`, fora do Git:
 `runs/<run_id>/`, `probes/`, `benchmark/`, `tables/<stamp>/`,
 `figures/<stamp>/`, `latex/<stamp>/`, logs e `execucoes.jsonl`. As features
 ficam em `features/`, também fora do Git.
+
+Duas saídas finais, as usadas no relatório, são versionadas:
+
+- `results/tables/20261122T200321Z/`: os 5 CSVs da avaliação final
+  (`per_run.csv`, `by_seed.csv`, `main.csv`, `gap.csv` e
+  `diagnostics_test.csv`);
+- `results/figures/20261129T003958Z/tsne_coords.npz`: as coordenadas do
+  painel t-SNE.
 
 ## Estrutura do código
 
@@ -117,7 +124,7 @@ src/        código importável; pasta simples, não instalável, sem __init__.p
 scripts/    únicos pontos de entrada (únicos com argparse e __main__)
 tests/      test_<módulo>.py, test_scripts.py, test_run_all.py, test_export_tables.py, test_integration.py
 artifacts/  insumos versionados (índices, SHA256SUMS); recebe campaign.csv e svm_params.json gerados
-results/    saídas geradas pelos scripts, fora do Git
+results/    saídas geradas pelos scripts, fora do Git (exceto as duas saídas finais do relatório)
 docs/       notas locais (especificação, planos, decisões, registro), fora do Git
 ```
 
@@ -246,7 +253,8 @@ Observações:
 
 ## Reproduzir a partir de um clone limpo
 
-Um clone traz `results/` vazio, então a campanha é refeita direto em
+Um clone traz de `results/` só as duas saídas finais do relatório, então a
+campanha é refeita direto em
 `results/` e `features/` (fora do Git), com os caminhos padrão de
 `artifacts/`: `make_campaign.py` grava `artifacts/campaign.csv`,
 `probe.py select` grava `artifacts/svm_params.json`, e `run_all.sh`,
@@ -353,8 +361,8 @@ docker compose exec app pytest -q -m gpu
 Marcadores: `gpu` (exige CUDA), `data` (exige EuroSAT em `data/`), `slow`
 (minutos ou mais). A suíte rápida deixa de fora os 10 testes `slow`. Num
 clone, 1 teste dela é pulado: o de `tests/test_export_tables.py` que confere
-as tabelas de custo contra as entradas da campanha, porque `results/` não é
-versionado. Rode antes o `save_inits.py`: sem os `.pt` de
+as tabelas de custo contra as entradas da campanha, porque os runs e o
+benchmark de `results/` não são versionados. Rode antes o `save_inits.py`: sem os `.pt` de
 inicialização, os testes que os leem falham.
 
 ## Conferir dados e índices

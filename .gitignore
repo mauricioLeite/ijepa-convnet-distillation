@@ -24,7 +24,15 @@ repro/
 
 # Saídas de execução (geradas pelos scripts; não versionar)
 results/*
-!results/.gitkeep
+# Exceções: saídas finais usadas no relatório
+!results/tables/
+results/tables/*
+!results/tables/20261122T200321Z/
+!results/figures/
+results/figures/*
+!results/figures/20261129T003958Z/
+results/figures/20261129T003958Z/*
+!results/figures/20261129T003958Z/tsne_coords.npz
 artifacts/campaign.csv
 artifacts/svm_params.json
 bibliography/
