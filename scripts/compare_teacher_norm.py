@@ -2,7 +2,7 @@
 
 Extrai (ou valida, se já em cache) as features do professor em train e val para cada
 normalização e imprime uma tabela markdown com k-NN em val, desvio por dimensão, NMI e ARI.
-Não escreve em docs/: a decisão está em docs/decisoes/teacher_norm.md e a tabela é só para conferência.
+Não escreve em docs/: a decisão está no README (seção "Estado atual", P1) e a tabela é só para conferência.
 """
 import argparse
 import sys
