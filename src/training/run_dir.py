@@ -63,12 +63,7 @@ def find_runs(a: TrainArgs) -> list[Path]:
 def incomplete_runs_message(runs: list[Path]) -> str:
     """Texto de erro de train.py quando find_runs só acha runs sem final.pt."""
     commands = "\n".join(f"  python scripts/resume.py {d}" for d in runs)
-    return (f"erro: já existe run incompleto com esta configuração; para continuá-lo:\n{commands}\n"
-            "Atenção: os runs versionados no repositório (results/runs/) não trazem final.pt nem last.pt;\n"
-            "num clone eles aparecem aqui como incompletos e não devem ser retomados (misturaria treino novo\n"
-            "com resultados históricos). Para reproduzir, aponte MO433_RESULTS_DIR e MO433_FEATURES_DIR\n"
-            "para uma raiz nova, p.ex.:\n"
-            "  MO433_RESULTS_DIR=repro/results MO433_FEATURES_DIR=repro/features python scripts/train.py ...")
+    return f"erro: já existe run incompleto com esta configuração; para continuá-lo:\n{commands}"
 
 
 def is_finished(run_dir) -> bool:

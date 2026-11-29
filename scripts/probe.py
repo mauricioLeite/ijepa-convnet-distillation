@@ -29,7 +29,10 @@ def refuse(path):
 def select(args, rec):
     if args.out.exists():
         refuse(args.out)
-    encoder = svm_reference(pd.read_csv(args.campaign))
+    try:
+        encoder = svm_reference(pd.read_csv(args.campaign))
+    except (ValueError, OSError) as exc:
+        raise SystemExit(f"erro: {exc}")  # código 1; `tracked` guarda a causa no log
     x, y, _ = load_features(encoder, "train")
     params = select_svm_params(x, y, rbf_subset=rbf_cap_indices())
     data = {"encoder_id": encoder, **params, "created_at": utc_stamp()}

@@ -236,17 +236,19 @@ def test_script_error_names_missing_file(inputs, run_script, tmp_path):
     assert not (run_script.results_dir / "latex").exists()
 
 
-# ----------------------------------------------------------------------------- dados versionados
+# ----------------------------------------------------------------------------- dados da campanha
 
-# Entradas das tabelas do relatório (plano 09); todas versionadas no Git.
+# Entradas das tabelas do relatório (plano 09): saídas da campanha original. Só os CSVs
+# estão no Git; benchmark, manifesto e runs ficam na cópia local que rodou a campanha.
 REF_TABLES = ROOT / "results" / "tables" / "20261122T200321Z"
 REF_BENCH = ROOT / "results" / "benchmark" / "inference_20261101T183518Z.json"
 REF_CAMPAIGN = ROOT / "artifacts" / "campaign.csv"
 REF_RUNS = ROOT / "results" / "runs"
 
 
-@pytest.mark.skipif(not (REF_TABLES.is_dir() and REF_BENCH.is_file() and REF_RUNS.is_dir()),
-                    reason="exige os CSVs, o benchmark e os runs versionados")
+@pytest.mark.skipif(not (REF_TABLES.is_dir() and REF_BENCH.is_file() and REF_CAMPAIGN.is_file()
+                         and REF_RUNS.is_dir()),
+                    reason="exige os CSVs, o benchmark, o manifesto e os runs da campanha original (fora do Git)")
 def test_versioned_inputs_reproduce_report_cost_tables():
     texts, notes = _build(REF_TABLES, REF_BENCH, REF_CAMPAIGN, REF_RUNS)
     assert _body(texts["lrgrid"]) == [

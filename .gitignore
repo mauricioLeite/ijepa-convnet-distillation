@@ -19,7 +19,7 @@ _superseded/
 *.log
 nohup.out
 
-# Raiz de reprodução (MO433_RESULTS_DIR/MO433_FEATURES_DIR apontando para cá)
+# Raiz local antiga de reprodução (fora do fluxo documentado)
 repro/
 
 # Saídas de execução (geradas pelos scripts; não versionar)

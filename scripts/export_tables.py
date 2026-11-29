@@ -1,6 +1,6 @@
 """Exporta as tabelas LaTeX do relatório (corpos `tabular` que as seções fazem \\input).
 
-Lê só arquivos versionados: os CSVs de `--tables` (saída de `aggregate.py`), o JSON
+Lê só os CSVs de `--tables` (saída de `aggregate.py`), o JSON
 de `--benchmark` (`benchmark.py`, inferência), o manifesto `--campaign` e os runs de
 `--runs` (`config.json`, `run.json`, `metrics.csv`). Grava as tabelas em uma pasta
 nova `RESULTS_DIR/latex/<stamp>/`, com `numbers.txt` (números citados no texto e as

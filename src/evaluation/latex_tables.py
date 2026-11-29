@@ -1,4 +1,4 @@
-"""Tabelas LaTeX do relatório a partir de arquivos versionados.
+"""Tabelas LaTeX do relatório a partir das tabelas agregadas, do benchmark, do manifesto e dos runs.
 
 Entradas: a pasta de CSVs de `aggregate.py` (`main`, `gap`, `by_seed`, `per_run`,
 `diagnostics_test`), o JSON de benchmark de inferência, o manifesto e a pasta de runs

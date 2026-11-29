@@ -62,9 +62,7 @@ run() {  # ecoa o comando, executa e trata o código de saída
         case "$stage" in
             u50|u100)
                 echo "Se o run ficou incompleto, rode de novo o mesmo comando de treino: train.py imprime" >&2
-                echo "'python scripts/resume.py <run_dir>'. Os runs ficam em $results_dir/runs/." >&2
-                echo "Num clone, os runs versionados não trazem final.pt/last.pt: não os retome; reproduza com" >&2
-                echo "MO433_RESULTS_DIR e MO433_FEATURES_DIR numa raiz nova (p.ex. repro/results, repro/features)." >&2 ;;
+                echo "'python scripts/resume.py <run_dir>'. Os runs ficam em $results_dir/runs/." >&2 ;;
         esac
         exit "$rc"
     fi

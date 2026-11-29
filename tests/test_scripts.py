@@ -382,7 +382,6 @@ def test_train_exits_1_with_resume_command_when_unfinished_exists(tmp_path, run_
     d = _make_run(tmp_path, finished=False)
     r = run_script("train", *_train_args(tmp_path))
     assert r.returncode == 1 and f"python scripts/resume.py {d}" in r.stderr
-    assert "final.pt" in r.stderr and "MO433_RESULTS_DIR" in r.stderr and "MO433_FEATURES_DIR" in r.stderr
     assert [p.name for p in tmp_path.iterdir()] == [d.name]
     last = _log_rows(run_script)[-1]
     assert last["status"] == "failed" and "resume.py" in last["error"]
