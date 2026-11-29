@@ -77,6 +77,16 @@ def test_dry_run_manifest_stages(tmp_path, stage):
         assert lines[1] == "python scripts/diagnose.py --encoder-id teacher_imagenet --split test"
 
 
+def test_dry_run_probes_uses_given_svm_params(tmp_path):
+    campaign = write_manifest(tmp_path)
+    svm = tmp_path / "repro" / "svm params.json"
+    r = run_all(tmp_path, "--stage", "probes", "--campaign", campaign, "--svm-params", svm, "--dry-run")
+    assert r.returncode == 0, r.stderr
+    lines = r.stdout.splitlines()
+    assert len(lines) == 4 and all(line.endswith(f"--svm-params {svm}") for line in lines)
+    assert "artifacts/svm_params.json" not in r.stdout
+
+
 def test_non_integer_seed_stops_before_any_command(tmp_path):
     campaign = write_manifest(tmp_path, [HEADER, "random_small_0,random,small,0.0,"])
     r = run_all(tmp_path, "--stage", "extract", "--campaign", campaign, "--dry-run")

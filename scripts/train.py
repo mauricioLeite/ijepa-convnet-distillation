@@ -10,7 +10,7 @@ import protocol as P
 from provenance import RESULTS_DIR, tracked
 from training.config import TrainArgs
 from training.loop import run_training
-from training.run_dir import create_run, find_runs, is_finished
+from training.run_dir import create_run, find_runs, incomplete_runs_message, is_finished
 
 
 def main():
@@ -41,8 +41,7 @@ def main():
             print(f"já concluído: {finished[0].name}")
             raise SystemExit(3)
         if existing:
-            commands = "\n".join(f"  python scripts/resume.py {d}" for d in existing)
-            raise SystemExit(f"erro: já existe run incompleto com esta configuração; para continuá-lo:\n{commands}")
+            raise SystemExit(incomplete_runs_message(existing))
         run_dir = create_run(a)
         rec["outputs"].append(str(run_dir))
         print(run_dir.name)

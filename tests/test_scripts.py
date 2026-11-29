@@ -7,6 +7,7 @@ import pytest
 
 import evaluation.features as F
 from dataset.splits import load_splits
+from provenance import sha256_file
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ["make_fixed_indices", "fetch_teacher", "save_inits", "extract", "probe", "diagnose", "compare_teacher_norm", "benchmark", "train", "resume", "make_campaign", "aggregate", "plot"]   # cada etapa acrescenta os seus
@@ -48,9 +49,67 @@ def test_save_inits_matches_checksums_and_refuses(tmp_path, run_script):
 
 
 def test_save_inits_refusal_hints(tmp_path, run_script):
-    (tmp_path / "SHA256SUMS").write_text("x\n")          # clone novo: sums presente, .pt ausentes
+    (tmp_path / "init_small_0.pt").write_bytes(b"x")     # sem SHA256SUMS e algum .pt presente
     r = run_script("save_inits", "--out-dir", tmp_path)
-    assert r.returncode == 3 and "sha256sum -c SHA256SUMS" in r.stdout and "supersede" in r.stdout
+    assert r.returncode == 3 and "supersede" in r.stdout
+    assert [p.name for p in tmp_path.iterdir()] == ["init_small_0.pt"]
+
+
+REAL_SUMS = ROOT / "artifacts" / "inits" / "SHA256SUMS"
+
+
+def _sums(path):
+    return dict(reversed(line.split()) for line in path.read_text().splitlines())
+
+
+def test_save_inits_restores_missing_from_checksums(tmp_path, run_script):
+    (tmp_path / "SHA256SUMS").write_bytes(REAL_SUMS.read_bytes())   # clone novo: sums presente, .pt ausentes
+    r = run_script("save_inits", "--out-dir", tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert "restaurados" in r.stdout
+    sums = _sums(REAL_SUMS)
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted([*sums, "SHA256SUMS"])
+    for name, digest in sums.items():
+        assert sha256_file(tmp_path / name) == digest
+    assert (tmp_path / "SHA256SUMS").read_bytes() == REAL_SUMS.read_bytes()
+    r = run_script("save_inits", "--out-dir", tmp_path)           # tudo presente e conferido
+    assert r.returncode == 3 and "conferido" in r.stdout
+
+
+def test_save_inits_restores_only_the_missing_ones(tmp_path, run_script):
+    assert run_script("save_inits", "--out-dir", tmp_path).returncode == 0
+    (tmp_path / "init_small_1.pt").unlink()
+    (tmp_path / "init_large_0.pt").unlink()
+    kept = {p.name: p.stat().st_ino for p in tmp_path.iterdir()}
+    r = run_script("save_inits", "--out-dir", tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert "init_small_1.pt" in r.stdout and "init_large_0.pt" in r.stdout and "init_small_0.pt" not in r.stdout
+    assert all(tmp_path.joinpath(n).stat().st_ino == ino for n, ino in kept.items())   # existentes intocados
+    for name, digest in _sums(REAL_SUMS).items():
+        assert sha256_file(tmp_path / name) == digest
+
+
+def test_save_inits_divergent_hash_copies_nothing(tmp_path, run_script):
+    text = REAL_SUMS.read_text()
+    digest = _sums(REAL_SUMS)["init_large_1.pt"]
+    (tmp_path / "SHA256SUMS").write_text(text.replace(digest, "0" * 64))
+    r = run_script("save_inits", "--out-dir", tmp_path)
+    assert r.returncode not in (0, 3) and "init_large_1.pt" in r.stderr and "nada copiado" in r.stderr
+    assert [p.name for p in tmp_path.iterdir()] == ["SHA256SUMS"]
+
+
+def test_save_inits_corrupt_present_file_is_an_error(tmp_path, run_script):
+    (tmp_path / "SHA256SUMS").write_bytes(REAL_SUMS.read_bytes())
+    (tmp_path / "init_small_0.pt").write_bytes(b"x")
+    r = run_script("save_inits", "--out-dir", tmp_path)
+    assert r.returncode not in (0, 3) and "init_small_0.pt" in r.stderr
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["SHA256SUMS", "init_small_0.pt"]
+
+
+def test_save_inits_malformed_checksums_is_an_error(tmp_path, run_script):
+    (tmp_path / "SHA256SUMS").write_text("x\n")
+    r = run_script("save_inits", "--out-dir", tmp_path)
+    assert r.returncode not in (0, 3) and "SHA256SUMS" in r.stderr
     assert [p.name for p in tmp_path.iterdir()] == ["SHA256SUMS"]
 
 
@@ -323,6 +382,7 @@ def test_train_exits_1_with_resume_command_when_unfinished_exists(tmp_path, run_
     d = _make_run(tmp_path, finished=False)
     r = run_script("train", *_train_args(tmp_path))
     assert r.returncode == 1 and f"python scripts/resume.py {d}" in r.stderr
+    assert "final.pt" in r.stderr and "MO433_RESULTS_DIR" in r.stderr and "MO433_FEATURES_DIR" in r.stderr
     assert [p.name for p in tmp_path.iterdir()] == [d.name]
     last = _log_rows(run_script)[-1]
     assert last["status"] == "failed" and "resume.py" in last["error"]

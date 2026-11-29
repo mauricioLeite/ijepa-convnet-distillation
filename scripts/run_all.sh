@@ -3,6 +3,7 @@
 #
 #   bash scripts/run_all.sh --stage u50|u100 --lr LR --epochs E [--dry-run]
 #   bash scripts/run_all.sh --stage extract|probes|diagnose [--campaign CSV] [--dry-run]
+#   (probes aceita --svm-params JSON; default artifacts/svm_params.json)
 #
 # Rode a partir de code/ (dentro do contêiner). Código de saída dos comandos:
 # 0 ok; 3 já existe (pula e segue); outro valor para a etapa com esse código.
@@ -11,17 +12,18 @@ set -euo pipefail
 export PYTHONUNBUFFERED=1   # as mensagens chegam ao log mesmo se o processo for morto
 
 usage() {
-    sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
-stage="" lr="" epochs="" dry_run=0 campaign="artifacts/campaign.csv"
+stage="" lr="" epochs="" dry_run=0 campaign="artifacts/campaign.csv" svm_params="artifacts/svm_params.json"
 while [ $# -gt 0 ]; do
     case "$1" in
         --stage)    [ $# -ge 2 ] || usage; stage="$2"; shift 2 ;;
         --lr)       [ $# -ge 2 ] || usage; lr="$2"; shift 2 ;;
         --epochs)   [ $# -ge 2 ] || usage; epochs="$2"; shift 2 ;;
         --campaign) [ $# -ge 2 ] || usage; campaign="$2"; shift 2 ;;
+        --svm-params) [ $# -ge 2 ] || usage; svm_params="$2"; shift 2 ;;
         --dry-run)  dry_run=1; shift ;;
         -h|--help)  usage ;;
         *) echo "argumento desconhecido: $1" >&2; usage ;;
@@ -60,7 +62,9 @@ run() {  # ecoa o comando, executa e trata o código de saída
         case "$stage" in
             u50|u100)
                 echo "Se o run ficou incompleto, rode de novo o mesmo comando de treino: train.py imprime" >&2
-                echo "'python scripts/resume.py <run_dir>'. Os runs ficam em $results_dir/runs/." >&2 ;;
+                echo "'python scripts/resume.py <run_dir>'. Os runs ficam em $results_dir/runs/." >&2
+                echo "Num clone, os runs versionados não trazem final.pt/last.pt: não os retome; reproduza com" >&2
+                echo "MO433_RESULTS_DIR e MO433_FEATURES_DIR numa raiz nova (p.ex. repro/results, repro/features)." >&2 ;;
         esac
         exit "$rc"
     fi
@@ -105,7 +109,7 @@ else
                 esac ;;
             probes)
                 run python scripts/probe.py run --encoder-id "$encoder_id" --split test \
-                    --svm-params artifacts/svm_params.json ;;
+                    --svm-params "$svm_params" ;;
             diagnose)
                 run python scripts/diagnose.py --encoder-id "$encoder_id" --split test ;;
         esac

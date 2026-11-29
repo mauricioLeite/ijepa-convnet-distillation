@@ -20,3 +20,6 @@ _superseded/
 *.log
 !results/**/*.log
 nohup.out
+
+# Raiz de reprodução (MO433_RESULTS_DIR/MO433_FEATURES_DIR apontando para cá)
+repro/
