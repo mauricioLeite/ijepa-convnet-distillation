@@ -18,7 +18,7 @@ from models.student import count_parameters, make_student
 
 LETTERS = {"random": "A", "vicreg": "B", "distill": "C", "teacher": "D"}
 # Texto visível das figuras: em inglês (vão para o artigo), com ponto decimal.
-KIND_NAMES = {"random": "random init", "vicreg": "VICReg", "distill": "distilled", "teacher": "teacher"}
+KIND_NAMES = {"random": "Untrained", "vicreg": "VICReg", "distill": "Distilled", "teacher": "Teacher"}
 # Índice -> classe do EuroSAT: ordem alfabética das pastas (`torchvision.datasets.EuroSAT.classes`).
 EUROSAT_CLASSES = ("AnnualCrop", "Forest", "HerbaceousVegetation", "Highway", "Industrial",
                    "Pasture", "PermanentCrop", "Residential", "River", "SeaLake")
@@ -51,7 +51,7 @@ def _text_color(rgba):
     return "black" if (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) else "white"
 
 
-U100_NOTE = "B and C: 100% unlabeled data"
+U100_NOTE = "VICReg and distilled: u100"
 
 
 def _yerr(std):
@@ -60,7 +60,7 @@ def _yerr(std):
 
 
 def _kind_label(kind):
-    return f"{LETTERS[kind]} ({KIND_NAMES[kind]})"
+    return KIND_NAMES[kind]
 
 
 def _select(main, kind, size):
@@ -94,7 +94,7 @@ def plot_label_efficiency(main, size):
     ax.set_ylabel("Linear SVM test accuracy (%)")
     ax.set_title(f"Label efficiency, {size} student\n({U100_NOTE})")
     if ax.get_legend_handles_labels()[0]:
-        ax.legend()
+        ax.legend(loc="center left")  # fixa: com "best" a caixa muda de lugar conforme a largura dos rótulos
     fig.tight_layout()
     return fig
 
@@ -144,7 +144,7 @@ def plot_gap_vs_params(gap):
     ax.set_xticks(list(params.values()), [_params_label(p) for p in params.values()])
     ax.minorticks_off()
     ax.set_xlabel("Student parameters (log scale)", fontsize=FONT)
-    ax.set_ylabel("C − B gap (pp, linear SVM)", fontsize=FONT)
+    ax.set_ylabel("Gap over VICReg (pp, linear SVM)", fontsize=FONT)
     ax.tick_params(labelsize=SMALL_FONT)
     if ax.get_legend_handles_labels()[0]:   # sem título: a legenda e a legenda do artigo dizem o que é
         ax.legend(fontsize=SMALL_FONT, ncol=2, loc="lower center", bbox_to_anchor=(0.5, 0.08))  # acima do zero
@@ -177,7 +177,7 @@ def plot_ablation_grid(gap):
     ax.set_yticks(range(len(fracs)), [f"u{u * 100:.0f} ({u:.0%})" for u in fracs])
     ax.set_xlabel("Student (parameters)")
     ax.set_ylabel("Unlabeled data fraction")
-    ax.set_title("C − B gap (pp), 100% of labels\n(mean ± std across seeds)")
+    ax.set_title("Gap over VICReg (pp), 100% of labels\n(mean ± std across seeds)")
     fig.tight_layout()
     return fig
 

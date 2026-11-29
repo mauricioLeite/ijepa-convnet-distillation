@@ -105,8 +105,8 @@ def test_label_efficiency_plots_linear_u100_per_size_and_teacher_in_both():
     main = pd.DataFrame(rows)
     for size, v in target.items():
         got = _plotted(plot_label_efficiency(main, size).axes[0])              # eixo em %, tabela em fração
-        assert got == {"A (random init)": pytest.approx([100 * v] * 4), "B (VICReg)": pytest.approx([100 * v] * 4),
-                       "C (distilled)": pytest.approx([100 * v] * 4), "D (teacher)": pytest.approx([90] * 4)}
+        assert got == {"Untrained": pytest.approx([100 * v] * 4), "VICReg": pytest.approx([100 * v] * 4),
+                       "Distilled": pytest.approx([100 * v] * 4), "Teacher": pytest.approx([90] * 4)}
 
 
 def _decoy_gap(grid_value):
@@ -400,7 +400,7 @@ def test_param_counts_use_megas_without_thousands_comma():
 
 def test_label_efficiency_title_states_u100_condition():
     title = plot_label_efficiency(_main(), "small").axes[0].get_title()
-    assert "100% unlabeled" in title
+    assert "VICReg and distilled: u100" in title
 
 
 def test_visible_text_is_english():
@@ -444,7 +444,7 @@ def test_tsne_panel_is_2x2_without_ticks_and_legend_below():
     emb, lab = _emb()
     fig = plot_tsne_panel(emb, lab)
     axes = fig.axes
-    assert [ax.get_title() for ax in axes] == ["A (random init)", "B (VICReg)", "C (distilled)", "D (teacher)"]
+    assert [ax.get_title() for ax in axes] == ["Untrained", "VICReg", "Distilled", "Teacher"]
     (a, b, c, d) = (ax.get_position() for ax in axes)
     assert a.y0 == pytest.approx(b.y0) and c.y0 == pytest.approx(d.y0) and a.y0 > c.y0     # A, B em cima
     assert a.x0 == pytest.approx(c.x0) and b.x0 == pytest.approx(d.x0) and a.x0 < b.x0
@@ -485,16 +485,16 @@ def test_label_efficiency_grid_full_range_on_top_and_bcd_zoom_below():
     assert "Small" in top_small.get_title() and "Large" in top_large.get_title()
     assert "zoom" in zoom_small.get_title() and "zoom" in zoom_large.get_title()
     for ax in (top_small, top_large):
-        assert list(_plotted(ax)) == ["A (random init)", "B (VICReg)", "C (distilled)", "D (teacher)"]
+        assert list(_plotted(ax)) == ["Untrained", "VICReg", "Distilled", "Teacher"]
         assert ax.get_xscale() == "log"
     for ax in (zoom_small, zoom_large):
-        assert list(_plotted(ax)) == ["B (VICReg)", "C (distilled)", "D (teacher)"]
+        assert list(_plotted(ax)) == ["VICReg", "Distilled", "Teacher"]
         assert ax.get_ylim() == pytest.approx(ZOOM_YLIM) and ax.get_xscale() == "log"
     for size, top, zoom in (("small", top_small, zoom_small), ("large", top_large, zoom_large)):
         single = _plotted(plot_label_efficiency(main, size).axes[0])                     # mesmos dados das figuras avulsas
         assert _plotted(top) == single
-        assert _plotted(zoom) == {k: v for k, v in single.items() if not k.startswith("A")}
-    assert fig.legends and "100% unlabeled" in fig.legends[0].get_title().get_text()
+        assert _plotted(zoom) == {k: v for k, v in single.items() if k != "Untrained"}
+    assert fig.legends and fig.legends[0].get_title().get_text() == "VICReg and distilled: u100"
     _inside_figure(fig)
     assert _min_print_pt(fig, 6.5) >= 8
 
