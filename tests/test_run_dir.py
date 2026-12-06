@@ -34,9 +34,9 @@ def test_attempts_recorded(tmp_path):
 
 def test_final_written_once_and_resumable_checks(tmp_path):
     d = R.create_run(_args(tmp_path))
-    R.check_resumable(d)  # run recém-criado, sem last.pt: retomável (começa da época 1)
+    R.check_resumable(d)  # A new run without last.pt can start from epoch 1.
     with pytest.raises(FileNotFoundError):
-        R.check_resumable(tmp_path / "nao_e_um_run")  # sem config.json
+        R.check_resumable(tmp_path / "not_a_run")  # Missing config.json.
     R.save_last(d, {"epoch": 1}); R.save_last(d, {"epoch": 2})
     assert R.load_last(d)["epoch"] == 2
     R.check_resumable(d)
@@ -75,7 +75,7 @@ def test_append_metrics_refuses_header_drift_and_torn_line(tmp_path):
     assert path.read_bytes() == before
 
     good = ",".join(R.METRICS_COLUMNS) + "\n" + "1,2026,1,71,1.0,0.001,2.0,,,,"
-    path.write_bytes(good.encode())  # sem "\n" final: escrita interrompida
+    path.write_bytes(good.encode())  # Omit the trailing newline to simulate an interrupted write.
     before = path.read_bytes()
     with pytest.raises(ValueError):
         R.append_metrics(d, dict(attempt=1, epoch=2))
@@ -105,16 +105,16 @@ def test_start_attempt_refuses_finished_run(tmp_path):
     assert (d / "run.json").read_bytes() == before
 
 def test_run_logger_does_not_mix_runs_with_same_name(tmp_path):
-    dirs = [tmp_path / r / "mesmo_run_id" for r in ("a", "b")]
+    dirs = [tmp_path / r / "same_run_id" for r in ("a", "b")]
     for d in dirs:
         d.mkdir(parents=True)
-    for d, msg in zip(dirs, ("linha-do-run-A", "linha-do-run-B")):
+    for d, msg in zip(dirs, ("run-A-message", "run-B-message")):
         R.run_logger(d).info(msg)
     for h in R.run_logger(dirs[0]).handlers + R.run_logger(dirs[1]).handlers:
         h.flush()
     ta, tb = [(d / "train.log").read_text() for d in dirs]
-    assert "linha-do-run-A" in ta and "linha-do-run-B" not in ta
-    assert "linha-do-run-B" in tb and "linha-do-run-A" not in tb
+    assert "run-A-message" in ta and "run-B-message" not in ta
+    assert "run-B-message" in tb and "run-A-message" not in tb
 
 
 def test_append_metrics_fsyncs_each_row(tmp_path, monkeypatch):

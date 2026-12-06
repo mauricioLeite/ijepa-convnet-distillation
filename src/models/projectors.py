@@ -1,4 +1,4 @@
-"""Projetores de B (VICReg) e C (destilação); descartados na avaliação."""
+"""Training-only projectors for B (VICReg) and C (distillation)."""
 import torch
 from torch import nn
 from lightly.models.modules.heads import VICRegProjectionHead

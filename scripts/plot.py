@@ -1,15 +1,15 @@
-"""Figuras do relatório a partir das tabelas agregadas e das features do manifesto.
+"""Draw report figures from aggregated tables and features for the encoders in the manifest.
 
-Lê `main.csv` e `gap.csv` de `--tables` e as features de A, B, C (pequeno, seed 0,
-100% dos dados) e D, escolhidos no manifesto
-(use o manifesto que gerou `--tables`). Recusa tabelas que não sejam do split test
-ou cujos encoders não sejam os do manifesto.
-Cada execução cria uma pasta nova `RESULTS_DIR/figures/<stamp>/`; nada é sobrescrito.
+Read main.csv and gap.csv from --tables and features for A, B, C (small, seed 0,
+100% of the data), and D. Use the same manifest that produced --tables.
+The tables must contain test results for the same encoders as the manifest.
+Each execution creates a new RESULTS_DIR/figures/<stamp>/ directory.
 
-Ordem: primeiro as 5 figuras que vêm só dos CSVs; depois o painel t-SNE. Ao calcular
-o t-SNE, grava também `tsne_coords.npz` (coordenadas e rótulos dos 4 painéis, ids dos
-encoders, parâmetros). `--tsne-coords <npz>` desenha o painel desse arquivo, sem
-features nem checkpoints. Sem features e sem `--tsne-coords`, o t-SNE é pulado com aviso.
+Draw the five figures based on CSVs first, followed by the t-SNE panel.
+When computing t-SNE, save tsne_coords.npz with coordinates and labels for
+all four panels, encoder IDs, and parameters. Use --tsne-coords <npz> to draw
+the panel from that file without features or checkpoints. If neither features
+nor --tsne-coords are available, skip t-SNE and print a warning.
 """
 import argparse
 import io
@@ -26,25 +26,25 @@ from evaluation.diagnostics import tsne_2d
 from evaluation.features import load_features
 from provenance import RESULTS_DIR, tracked, utc_stamp, write_new
 
-EPILOG = """códigos de saída:
-  0  figuras gravadas; inclui o caso sem features e sem --tsne-coords, em que só as
-     5 figuras dos CSVs são gravadas e um aviso de t-SNE pulado sai no stderr
-  1  erro de entrada (tabelas, manifesto, --tsne-coords ou features incompatíveis);
-     se o erro vier do cálculo do t-SNE, as 5 figuras dos CSVs já gravadas ficam na pasta
+EPILOG = """Exit codes:
+  0  figures written; if features and --tsne-coords are both unavailable,
+     write the five CSV-based figures and warn on stderr that t-SNE was skipped
+  1  invalid input (tables, manifest, --tsne-coords, or features);
+     if t-SNE computation fails, keep the five CSV-based figures already written
 """
 TSNE_SEED = 0
 TSNE_COORDS = "tsne_coords.npz"
 
 
 def tsne_params(feature_dims: dict[str, int]) -> dict:
-    """Parâmetros de `evaluation.diagnostics.tsne_2d` usados em cada painel (registro, não configuração)."""
-    return {"fit_split": "train", "query_split": "test", "standardize": "fit no treino",
+    """Record the evaluation.diagnostics.tsne_2d parameters used for each panel."""
+    return {"fit_split": "train", "query_split": "test", "standardize": "fit on the training split",
             "pca_components": {k: min(50, d) for k, d in feature_dims.items()},
             "perplexity": 30, "random_state": TSNE_SEED, "sklearn": sklearn.__version__}
 
 
 def tsne_inputs(ids: dict[str, str]):
-    """Embeddings t-SNE (ajuste no treino, projeção do teste), rótulos do teste e parâmetros de cada painel."""
+    """Return test-set t-SNE embeddings, labels, and parameters after scaling with training features."""
     embeddings, labels, dims = {}, {}, {}
     for kind, encoder in ids.items():
         x_fit, _, _ = load_features(encoder, "train")
@@ -56,7 +56,7 @@ def tsne_inputs(ids: dict[str, str]):
 
 def png_bytes(fig) -> bytes:
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=300)  # figuras no tamanho de impressão: 300 dpi no papel
+    fig.savefig(buf, format="png", dpi=300)  # 300 dpi at print size.
     plt.close(fig)
     return buf.getvalue()
 
@@ -72,32 +72,32 @@ def csv_figures(main_table, gap) -> dict[str, bytes]:
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], epilog=EPILOG,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--tables", type=Path, required=True, help="pasta results/tables/<stamp>")
+    parser.add_argument("--tables", type=Path, required=True, help="results/tables/<stamp> directory")
     parser.add_argument("--campaign", type=Path, default=Path("artifacts/campaign.csv"))
     parser.add_argument("--tsne-coords", type=Path, default=None,
-                        help=f"{TSNE_COORDS} de uma execução anterior: desenha o painel t-SNE dele, sem features")
+                        help=f"reuse {TSNE_COORDS} from an earlier run to draw the t-SNE panel without features")
     args = parser.parse_args()
 
     with tracked("plot", sys.argv[1:]) as rec:
         try:
             if not (args.tables / "diagnostics_test.csv").is_file():
-                raise ValueError(f"{args.tables} não é uma agregação do teste (falta diagnostics_test.csv)")
+                raise ValueError(f"{args.tables} lacks test results (missing diagnostics_test.csv)")
             main_table = pd.read_csv(args.tables / "main.csv")
             gap = pd.read_csv(args.tables / "gap.csv")
             manifest = read_manifest(args.campaign)
             tabled = set(pd.read_csv(args.tables / "diagnostics_test.csv").encoder_id)
             if tabled != set(manifest.encoder_id):
-                raise ValueError(f"{args.tables} não vem de {args.campaign}: encoder_id difere em "
+                raise ValueError(f"{args.tables} does not match {args.campaign}: encoder IDs differ in "
                                  f"{sorted(tabled ^ set(manifest.encoder_id))}")
             ids = plots.tsne_encoder_ids(manifest)
             stored = None
             if args.tsne_coords is not None:
                 stored = plots.load_tsne_coords(args.tsne_coords)
                 if stored[2] != ids:
-                    raise ValueError(f"{args.tsne_coords}: encoders {stored[2]} diferem dos do manifesto {ids}")
+                    raise ValueError(f"{args.tsne_coords}: encoders {stored[2]} differ from those in the manifest {ids}")
             images = csv_figures(main_table, gap)
         except (ValueError, OSError) as exc:
-            raise SystemExit(f"erro: {exc}")  # código 1; `tracked` guarda a causa no log
+            raise SystemExit(f"error: {exc}")  # Exit 1; tracked records the cause.
         out_dir = RESULTS_DIR / "figures" / utc_stamp()
 
         def write(name, data):
@@ -111,14 +111,14 @@ def main():
             else:
                 embeddings, labels, params = tsne_inputs(ids)
                 write(TSNE_COORDS, plots.tsne_coords_bytes(embeddings, labels, ids, params))
-            # o mesmo desenho para coordenadas calculadas ou lidas: pixels idênticos
+            # Compute and load paths use the same plotting call to produce identical pixels.
             write("tsne_panel.png", png_bytes(plots.plot_tsne_panel(embeddings, labels)))
         except FileNotFoundError as exc:
-            print(f"aviso: t-SNE pulado, faltam features ou checkpoints ({exc}); "
-                  f"use --tsne-coords <{TSNE_COORDS}> para desenhar o painel", file=sys.stderr)
+            print(f"warning: t-SNE skipped because features or checkpoints are missing ({exc}); "
+                  f"use --tsne-coords <{TSNE_COORDS}> to draw the panel", file=sys.stderr)
         except (ValueError, OSError) as exc:
             print(out_dir)
-            raise SystemExit(f"erro no t-SNE: {exc}")
+            raise SystemExit(f"t-SNE error: {exc}")
         print(out_dir)
 
 

@@ -1,22 +1,21 @@
-"""Tabelas LaTeX do relatório a partir das tabelas agregadas, do benchmark, do manifesto e dos runs.
+"""Build the report's LaTeX tables from aggregated tables, benchmarks, the manifest, and runs.
 
-Entradas: a pasta de CSVs de `aggregate.py` (`main`, `gap`, `by_seed`, `per_run`,
-`diagnostics_test`), o JSON de benchmark de inferência, o manifesto e a pasta de runs
-(`metrics.csv`, `run.json`, `config.json`). Nada vem de `docs/` nem de Markdown.
+Inputs are the aggregate.py CSV directory (main, gap, by_seed, per_run, and
+diagnostics_test), the inference benchmark JSON, the manifest, and the run
+directory (metrics.csv, run.json, and config.json).
 
-Custos de treino:
-- "só épocas" = soma de `time_s` em `metrics.csv` (cada época aparece uma vez);
-- "relógio" = soma, por tentativa de `run.json`, de `finished_at - started_at`; uma
-  tentativa sem `finished_at` (interrompida, ex. queda de energia) conta até o
-  `timestamp` da última época que ela gravou em `metrics.csv`; o trecho da época
-  perdida não está em arquivo e fica fora.
-- runs da campanha = encoders `vicreg`/`distill` do manifesto; pilotos e grade = runs
-  com `tag` `pilot` ou `grid` no `config.json` (o run `repro` fica fora).
-- `traincost`: cada linha arredonda a 2 casas a soma em GPU-h; a linha "total" é a
-  soma das duas linhas exibidas (convenção do relatório), e o valor exato vai para
-  `numbers.txt`.
+Training costs:
+- Epoch-only cost sums time_s in metrics.csv, with one row per epoch.
+- Wall-clock cost sums finished_at minus started_at across run.json attempts.
+  An interrupted attempt without finished_at counts through the timestamp of
+  its last saved epoch. Work from the lost epoch is unavailable.
+- Campaign runs are the vicreg and distill encoders in the manifest. Pilot
+  and grid runs use those tags in config.json, excluding the repro run.
+- traincost rounds each row's GPU-hours to two decimal places. The displayed
+  total sums the two displayed rows. numbers.txt records the exact total.
 
-Só biblioteca padrão. `build(...)` devolve `({nome: texto}, linhas de numbers.txt)`.
+Uses only the standard library. build returns a dictionary of LaTeX tables by
+name and the lines for numbers.txt.
 """
 import csv
 import json
@@ -30,8 +29,8 @@ TABLE_NAMES = ("main", "main_rbf", "main_knn", "large_runs", "gap", "diag", "cd"
                "worth")
 CSV_NAMES = ("main", "gap", "by_seed", "per_run", "diagnostics_test")
 
-# Limite superior publicado do pré-treino do ViT-H/14 do I-JEPA (Assran et al., CVPR 2023, introdução:
-# "Pretraining a ViT-H/14 on ImageNet requires less than 1200 GPU hours"), em GPU-h de A100.
+# Published upper bound on I-JEPA ViT-H/14 pretraining, in A100 GPU-hours.
+# See the introduction of Assran et al., CVPR 2023.
 PRETRAIN_GPU_H = 1200.0
 COST_TAGS = ("pilot", "grid")
 
@@ -48,7 +47,7 @@ TRAINING = {"random": "none (random weights)", "vicreg": "VICReg (direct)", "dis
             "teacher": "I-JEPA ViT-H/14, frozen"}
 UNL_SHARE = {"0.5": r"50\%", "1.0": r"100\%", "": "--"}
 
-ENCODERS = [  # as 11 linhas das tabelas main e diag
+ENCODERS = [  # The 11 rows in the main and diagnostics tables.
     ("random", "small", ""), ("random", "large", ""),
     ("vicreg", "small", "0.5"), ("vicreg", "small", "1.0"),
     ("vicreg", "large", "0.5"), ("vicreg", "large", "1.0"),
@@ -58,7 +57,7 @@ ENCODERS = [  # as 11 linhas das tabelas main e diag
 ]
 
 
-# ----------------------------------------------------------------------------- leitura
+# ----------------------------------------------------------------------------- input
 
 def read_csv(path):
     with open(path, newline="", encoding="utf-8") as fh:
@@ -69,7 +68,7 @@ def load_tables(tables_dir):
     tables_dir = Path(tables_dir)
     missing = [n for n in CSV_NAMES if not (tables_dir / f"{n}.csv").is_file()]
     if missing:
-        raise ValueError(f"{tables_dir}: faltam {', '.join(m + '.csv' for m in missing)}")
+        raise ValueError(f"{tables_dir}: missing {', '.join(m + '.csv' for m in missing)}")
     return {n: read_csv(tables_dir / f"{n}.csv") for n in CSV_NAMES}
 
 
@@ -78,16 +77,16 @@ def _ts(stamp):
 
 
 def run_cost(run_dir):
-    """Custo de um run: config, segundos de relógio, segundos de épocas e tentativas interrompidas."""
+    """Return run configuration, wall-clock seconds, epoch-only seconds, and interrupted attempts."""
     run_dir = Path(run_dir)
     cfg = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))["config"]
     info = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
     metrics = read_csv(run_dir / "metrics.csv")
     if info.get("status") != "finished":
-        raise ValueError(f"{run_dir.name}: run.json com status {info.get('status')!r}, esperado 'finished'")
+        raise ValueError(f"{run_dir.name}: run.json has status {info.get('status')!r}, expected 'finished'")
     epochs = [int(r["epoch"]) for r in metrics]
     if sorted(epochs) != list(range(1, int(cfg["epochs"]) + 1)):
-        raise ValueError(f"{run_dir.name}: metrics.csv não tem as épocas 1..{cfg['epochs']} uma vez cada")
+        raise ValueError(f"{run_dir.name}: metrics.csv must contain epochs 1..{cfg['epochs']} once each")
     wall, interrupted = 0.0, []
     for a in info["attempts"]:
         start = _ts(a["started_at"])
@@ -96,7 +95,7 @@ def run_cost(run_dir):
             continue
         rows = [r for r in metrics if int(r["attempt"]) == int(a["attempt"])]
         if not rows:
-            raise ValueError(f"{run_dir.name}: tentativa {a['attempt']} sem fim e sem épocas em metrics.csv")
+            raise ValueError(f"{run_dir.name}: attempt {a['attempt']} has no finish time or epochs in metrics.csv")
         secs = (max(_ts(r["timestamp"]) for r in rows) - start).total_seconds()
         wall += secs
         interrupted.append((int(a["attempt"]), len(rows), secs))
@@ -106,7 +105,7 @@ def run_cost(run_dir):
 
 
 def load_runs(campaign_path, runs_dir):
-    """Runs treinados do manifesto (campanha) e runs com tag pilot/grid em `runs_dir`."""
+    """Return trained runs from the manifest and runs tagged pilot or grid in runs_dir."""
     runs_dir = Path(runs_dir)
     campaign = []
     for r in read_csv(campaign_path):
@@ -117,7 +116,7 @@ def load_runs(campaign_path, runs_dir):
         got = (cfg["method"], cfg["size"], str(cfg["seed"]), float(cfg["unlabeled_frac"]))
         want = (r["kind"], r["size"], r["seed"], float(r["unlabeled_frac"]))
         if got != want:
-            raise ValueError(f"{r['encoder_id']}: config.json {got} difere do manifesto {want}")
+            raise ValueError(f"{r['encoder_id']}: config.json {got} differs from manifest {want}")
         campaign.append(cost)
     tagged = [run_cost(d) for d in sorted(runs_dir.iterdir())
               if (d / "config.json").is_file()
@@ -125,7 +124,7 @@ def load_runs(campaign_path, runs_dir):
     return campaign, tagged
 
 
-# ----------------------------------------------------------------------------- formatação
+# ----------------------------------------------------------------------------- formatting
 
 def pct(x, nd=2):
     return f"{100 * float(x):.{nd}f}"
@@ -140,7 +139,7 @@ def thousands(n):
 
 
 def tabular(spec, header, lines):
-    """Tabular booktabs completo, com o cabeçalho de origem; as seções do relatório fazem \\input dele."""
+    """Return a complete booktabs tabular with a provenance header for inclusion with \\input."""
     body = [rf"\begin{{tabular}}{{{spec}}}", r"\toprule", *header, r"\midrule", *lines, r"\bottomrule",
             r"\end{tabular}"]
     return HEADER + "\n" + "\n".join(body) + "\n"
@@ -176,10 +175,10 @@ def lr_tex(lr):
     return rf"${mant}\times10^{{-{int(expo)}}}$"
 
 
-# ----------------------------------------------------------------------------- tabelas
+# ----------------------------------------------------------------------------- tables
 
 def build(tables, bench, campaign_runs, tagged_runs):
-    """Devolve ({nome: texto .tex}, linhas de numbers.txt)."""
+    """Return table contents by name and the lines for numbers.txt."""
     out, notes = {}, []
     note = notes.append
     main, gap, by_seed, per_run, diag = (tables[n] for n in CSV_NAMES)
@@ -189,7 +188,7 @@ def build(tables, bench, campaign_runs, tagged_runs):
           for r in by_seed}
 
     # ------------------------------------------------------------------ main, main_rbf, main_knn
-    # Uma tabela por probe, mesmo layout; cada grupo traz parâmetros e latência do encoder (JSON de benchmark).
+    # Use the same layout for each probe. Each group shows encoder parameters and inference latency.
     def cost_text(size):
         b = bench[BENCH_KEY[size]]
         ms = f"{b['ms_per_batch']:,.1f}".replace(",", "{,}")
@@ -226,7 +225,7 @@ def build(tables, bench, campaign_runs, tagged_runs):
     for name, probe in (("main", "linear"), ("main_rbf", "rbf"), ("main_knn", "knn")):
         out[name] = probe_tabular(probe)
 
-    # ------------------------------------------------------------------ números do texto (main.csv)
+    # ------------------------------------------------------------------ values cited in the report (main.csv)
     note("== main.csv, mean +- seed std, % (rows as in tab:main)")
     for probe in PROBES:
         for kind, size, unl in ENCODERS:
@@ -285,13 +284,13 @@ def build(tables, bench, campaign_runs, tagged_runs):
                                          ("distill", "0.5"), ("distill", "1.0"))):
             cells = [pct(BS[(kind, "large", unl, s, frac, probe)]) for frac in FRACS for s in ("0", "1")]
             if any((kind, "large", unl, "2", f, probe) in BS for f in FRACS):
-                raise ValueError("large_runs supõe duas seeds no estudante grande")
+                raise ValueError("large_runs expects two seeds for the large student")
             lines.append(f"{PROBE_NAME[probe] if i == 0 else ''} & {ROW[kind]} & {UNL[unl]} & " + " & ".join(cells)
                          + r" \\")
-            for frac in FRACS:  # mesmos valores por seed em main.csv
+            for frac in FRACS:  # Verify the same per-seed values in main.csv.
                 vals = [float(v) for v in M[(kind, "large", unl, frac, probe)]["values"].split(";")]
                 if not all(abs(v - BS[(kind, "large", unl, s, frac, probe)]) < 1e-5 for v, s in zip(vals, ("0", "1"))):
-                    raise ValueError(f"by_seed.csv e main.csv divergem em {kind} large {unl} {frac} {probe}")
+                    raise ValueError(f"by_seed.csv and main.csv differ for {kind} large {unl} {frac} {probe}")
         if probe != PROBES[-1]:
             lines.append(r"\addlinespace[2pt]")
     ok = all(BS[("distill", "large", u, sd, f, pr)] > BS[("vicreg", "large", u, sd, f, pr)]
@@ -408,7 +407,7 @@ def build(tables, bench, campaign_runs, tagged_runs):
     T = {(r["label_frac"], r["draw"], r["probe"]): float(r["acc"]) for r in per_run if r["kind"] == "teacher"}
 
     def paired_vs_teacher(kind, size, unl, frac, probe):
-        """Diferenças por (seed, sorteio) contra D no mesmo sorteio; a 100% os sorteios coincidem: só o 0."""
+        """Pair with D by draw for each seed. At 100% the draws coincide, so use draw 0."""
         res = []
         for r in per_run:
             if (r["kind"], r["size"], r["unlabeled_frac"], r["label_frac"], r["probe"]) != (kind, size, unl, frac,
@@ -424,7 +423,7 @@ def build(tables, bench, campaign_runs, tagged_runs):
         return 100 * float(r["std"] or 0), 100 * float(r["draw_std_mean"] or 0)
 
     def vs_teacher(kind, size, unl, frac, probe):
-        """Regra 3: mesmo lado de D em todo par e |média| > desvio de sorteio de D, da linha e de seed da linha."""
+        """Rule 3: require one sign across pairs and an absolute mean above D's draw SD and the row's draw and seed SDs."""
         d = paired_vs_teacher(kind, size, unl, frac, probe)
         m = statistics.mean(d)
         seed_sd, draw_sd = spread(kind, size, unl, frac, probe)
@@ -498,20 +497,20 @@ def build(tables, bench, campaign_runs, tagged_runs):
                               lines)
     note(f"benchmark args: {bench['args']}; env {bench['env']}")
 
-    # ------------------------------------------------------------------ lrgrid (knn_val na última época da grade)
+    # ------------------------------------------------------------------ lrgrid (knn_val at the last grid epoch)
     grid = {}
     for run in tagged_runs:
         cfg = run["config"]
         last = [r for r in run["metrics"] if int(r["epoch"]) == int(cfg["epochs"])][0]
         key = (float(cfg["lr"]), cfg["method"])
         if key in grid:
-            raise ValueError(f"grade de lr: dois runs para {key}")
+            raise ValueError(f"learning-rate grid: two runs for {key}")
         grid[key] = (float(last["knn_val"]), run)
     epochs = {int(run["config"]["epochs"]) for _, run in grid.values()}
     cells = {(r["config"]["size"], r["config"]["seed"], float(r["config"]["unlabeled_frac"])) for _, r in grid.values()}
     lrs = sorted({lr for lr, _ in grid})
     if len(epochs) != 1 or len(cells) != 1 or any((lr, m) not in grid for lr in lrs for m in ("vicreg", "distill")):
-        raise ValueError(f"grade de lr incompleta ou mista: épocas {epochs}, células {cells}, chaves {sorted(grid)}")
+        raise ValueError(f"incomplete or inconsistent learning-rate grid: epochs {epochs}, cells {cells}, keys {sorted(grid)}")
     means = {lr: (grid[(lr, "vicreg")][0] + grid[(lr, "distill")][0]) / 2 for lr in lrs}
     best = max(lrs, key=lambda lr: means[lr])
     note("")

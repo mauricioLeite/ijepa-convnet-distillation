@@ -44,7 +44,7 @@ def test_label_efficiency_has_one_axes():
 
 
 def test_label_efficiency_with_only_random_and_teacher():
-    fig = plot_label_efficiency(_main(kinds=("random", "teacher")), "large")   # B/C ausentes, e random não tem size large
+    fig = plot_label_efficiency(_main(kinds=("random", "teacher")), "large")  # B/C are absent, and the untrained encoder has no large variant in this fixture.
     assert isinstance(fig, Figure) and len(fig.axes) == 1
 
 
@@ -72,7 +72,7 @@ def test_ablation_grid_single_cell_leaves_others_empty():
 def test_ablation_grid_omits_plus_minus_when_std_is_nan():
     fig = plot_ablation_grid(_gap(("small",), (1.0,)).assign(gap_std=np.nan))
     (text,) = fig.axes[0].texts
-    assert "±" not in text.get_text() and text.get_text() == "+3.00"   # 0.02 * 1.0 + 0.01, em pp
+    assert "±" not in text.get_text() and text.get_text() == "+3.00"  # 0.02 * 1.0 + 0.01 in percentage points.
     assert "±" in plot_ablation_grid(_gap(("small",), (1.0,))).axes[0].texts[0].get_text()
 
 
@@ -82,10 +82,10 @@ def test_label_efficiency_with_nan_std_has_no_error_bars():
     assert not any(c.has_yerr for c in fig.axes[0].containers)
 
 
-# --- dados desenhados (sentinelas; o resto é isca) ---
+# --- plotted data (sentinel values with distractors) ---
 
 def _plotted(ax):
-    """{rótulo da legenda: y dos pontos} de cada linha desenhada com `errorbar`."""
+    """Map legend labels to y-values for each errorbar curve."""
     handles, names = ax.get_legend_handles_labels()
     return {n: list(h.lines[0].get_ydata()) for h, n in zip(handles, names)}
 
@@ -104,13 +104,13 @@ def test_label_efficiency_plots_linear_u100_per_size_and_teacher_in_both():
                                  mean=mean, std=np.nan, n_seeds=1))
     main = pd.DataFrame(rows)
     for size, v in target.items():
-        got = _plotted(plot_label_efficiency(main, size).axes[0])              # eixo em %, tabela em fração
+        got = _plotted(plot_label_efficiency(main, size).axes[0])  # The axis uses percentages and the table uses fractions.
         assert got == {"Untrained": pytest.approx([100 * v] * 4), "VICReg": pytest.approx([100 * v] * 4),
                        "Distilled": pytest.approx([100 * v] * 4), "Teacher": pytest.approx([90] * 4)}
 
 
 def _decoy_gap(grid_value):
-    """gap com todas as sondas, frações e condições; `grid_value(u, size)` vale só em linear, label_frac 1.0."""
+    """Build all gap cells, using grid_value(u, size) only for linear probes at label_frac 1.0."""
     rows = []
     for s in ("small", "large"):
         for u in (0.5, 1.0):
@@ -124,12 +124,12 @@ def _decoy_gap(grid_value):
 
 def test_gap_vs_params_plots_linear_u100_with_param_counts():
     gap = _decoy_gap(lambda u, s: 0.05)
-    gap.loc[(gap.probe == "linear") & (gap.unlabeled_frac == 1.0), "gap_mean"] = 0.05   # todas as frações
+    gap.loc[(gap.probe == "linear") & (gap.unlabeled_frac == 1.0), "gap_mean"] = 0.05  # All labeled fractions.
     ax = plot_gap_vs_params(gap).axes[0]
     handles, names = ax.get_legend_handles_labels()
     assert len(names) == len(P.FRACS)
     for h in handles:
-        assert list(h.lines[0].get_ydata()) == pytest.approx([5, 5])               # pontos percentuais
+        assert list(h.lines[0].get_ydata()) == pytest.approx([5, 5])  # Percentage points.
         assert list(h.lines[0].get_xdata()) == [1_226_400, 4_898_112]
 
 
@@ -137,9 +137,9 @@ def test_ablation_grid_places_each_condition_in_its_cell():
     value = {(0.5, "small"): .01, (1.0, "small"): .02, (0.5, "large"): .03, (1.0, "large"): .04}
     ax = plot_ablation_grid(_decoy_gap(lambda u, s: value[u, s])).axes[0]
     assert {t.get_position(): t.get_text()[:5] for t in ax.texts} == {
-        (0, 0): "+1.00", (0, 1): "+2.00", (1, 0): "+3.00", (1, 1): "+4.00"}       # (x = size, y = u), em pp
-    expected = [[100 * value[u, s] for s in ("small", "large")] for u in (0.5, 1.0)]  # linhas = u, colunas = size
-    assert np.allclose(ax.images[0].get_array(), expected)                            # a cor bate com a anotação
+        (0, 0): "+1.00", (0, 1): "+2.00", (1, 0): "+3.00", (1, 1): "+4.00"}  # x = size, y = unlabeled fraction, in percentage points.
+    expected = [[100 * value[u, s] for s in ("small", "large")] for u in (0.5, 1.0)]  # Rows are unlabeled fractions and columns are sizes.
+    assert np.allclose(ax.images[0].get_array(), expected)  # Color matches the annotation.
 
 
 def test_tsne_encoder_ids_ignores_decoys_and_fails_on_missing_kind():
@@ -163,7 +163,7 @@ def test_tsne_panel_has_four_axes():
     assert isinstance(fig, Figure) and len(fig.axes) == 4
     assert [t.get_text() for t in fig.legends[0].get_texts()] == [
         "AnnualCrop", "Forest", "HerbaceousVegetation", "Highway", "Industrial",
-        "Pasture", "PermanentCrop", "Residential", "River", "SeaLake"]   # índice -> classe, ordem do EuroSAT
+        "Pasture", "PermanentCrop", "Residential", "River", "SeaLake"]  # Index to class in EuroSAT order.
 
 
 def test_gap_and_error_bars_are_drawn_in_percentage_points():
@@ -171,10 +171,10 @@ def test_gap_and_error_bars_are_drawn_in_percentage_points():
     for container, frac in zip(ax.containers, P.FRACS):
         assert container.lines[0].get_ydata() == pytest.approx([100 * (0.02 * frac + 0.01)])
         (low, high), = (seg[:, 1] for seg in container.lines[2][0].get_segments())
-        assert high - low == pytest.approx(2 * 100 * 0.005)             # ± gap_std, em pp
+        assert high - low == pytest.approx(2 * 100 * 0.005)  # Plus or minus gap_std in percentage points.
 
 
-# --- scripts/plot.py por subprocesso, com tabelas e features sintéticas em pastas temporárias ---
+# --- scripts/plot.py subprocess with synthetic tables and features in temporary directories ---
 
 def _snapshot(root):
     return sorted(str(p) for p in root.rglob("*")) if root.exists() else None
@@ -190,7 +190,7 @@ def test_plot_script_writes_six_pngs_only_under_temp_roots(tmp_path, run_script,
     before = {d: _snapshot(real / d) for d in ("results", "features", "artifacts")}
     monkeypatch.setattr(F, "FEATURES_ROOT", run_script.results_dir.parent / "features")
 
-    # manifesto: A, B, C (pequeno, seed 0, 100%) e D; B e C são runs concluídos
+    # Manifest with A, B, C (small, seed 0, 100%), and D. B and C are completed runs.
     runs = run_script.results_dir / "runs"
     ids = {}
     for method in ("vicreg", "distill"):
@@ -204,7 +204,7 @@ def test_plot_script_writes_six_pngs_only_under_temp_roots(tmp_path, run_script,
     campaign = tmp_path / "campaign.csv"
     pd.DataFrame(rows).astype({"seed": "Int64"}).to_csv(campaign, index=False)
 
-    # features sintéticas (índices reais dos splits, exigidos por load_features)
+    # Synthetic features using the real split indices required by load_features.
     rng = np.random.default_rng(0)
     splits = load_splits()[0]
     identities = {"random_small_s0": F.expected_identity("random", size="small", seed=0),
@@ -236,7 +236,7 @@ def test_plot_script_writes_six_pngs_only_under_temp_roots(tmp_path, run_script,
     assert params["perplexity"] == 30 and params["random_state"] == 0 and params["pca_components"]["teacher"] == 10
     assert all(emb[k].shape == (len(splits["test"]), 2) and lab[k].shape == (len(splits["test"]),) for k in enc)
 
-    # redesenhado das coordenadas gravadas: as 6 PNGs saem idênticas byte a byte
+    # Redrawing from the saved coordinates produces six byte-identical PNGs.
     r = run_script("plot", "--tables", tables, "--campaign", campaign, "--tsne-coords", out / "tsne_coords.npz")
     assert r.returncode == 0, r.stderr
     (again,) = set((run_script.results_dir / "figures").iterdir()) - {out}
@@ -252,7 +252,7 @@ SMALL_IDS = {"random": "random_small_s0", "vicreg": "vicreg_small_u100_s0_x", "d
 
 
 def _small_inputs(tmp_path):
-    """Tabelas e manifesto dos quatro painéis, sem runs nem features."""
+    """Provide tables and a manifest for the four panels without runs or features."""
     rows = [dict(encoder_id=SMALL_IDS["random"], kind="random", size="small", seed=0, unlabeled_frac=np.nan),
             dict(encoder_id=SMALL_IDS["vicreg"], kind="vicreg", size="small", seed=0, unlabeled_frac=1.0),
             dict(encoder_id=SMALL_IDS["distill"], kind="distill", size="small", seed=0, unlabeled_frac=1.0),
@@ -295,9 +295,9 @@ def test_plot_script_draws_tsne_from_coords_without_features(tmp_path, run_scrip
     r = run_script("plot", "--tables", tables, "--campaign", campaign, "--tsne-coords", tmp_path / "tsne_coords.npz")
     assert r.returncode == 0, r.stderr
     (out,) = (run_script.results_dir / "figures").iterdir()
-    assert sorted(p.name for p in out.iterdir()) == sorted(CSV_PNGS + ["tsne_panel.png"])   # sem recálculo, sem npz
+    assert sorted(p.name for p in out.iterdir()) == sorted(CSV_PNGS + ["tsne_panel.png"])  # No recomputation or new NPZ.
     expected = io.BytesIO()
-    plot_tsne_panel(emb, lab).savefig(expected, format="png", dpi=300)                     # o mesmo desenho do script
+    plot_tsne_panel(emb, lab).savefig(expected, format="png", dpi=300)  # Use the same plotting function as the script.
     assert (out / "tsne_panel.png").read_bytes() == expected.getvalue()
 
 
@@ -305,18 +305,18 @@ def test_plot_script_without_features_writes_csv_figures_and_warns(tmp_path, run
     tables, campaign = _small_inputs(tmp_path)
     r = run_script("plot", "--tables", tables, "--campaign", campaign)
     assert r.returncode == 0, r.stderr
-    assert "t-SNE pulado" in r.stderr and "--tsne-coords" in r.stderr
+    assert "t-SNE skipped" in r.stderr and "--tsne-coords" in r.stderr
     (out,) = (run_script.results_dir / "figures").iterdir()
     assert sorted(p.name for p in out.iterdir()) == sorted(CSV_PNGS)
-    log = json.loads((run_script.results_dir / "execucoes.jsonl").read_text().splitlines()[-1])
+    log = json.loads((run_script.results_dir / "executions.jsonl").read_text().splitlines()[-1])
     assert log["status"] == "ok" and sorted(Path(p).name for p in log["outputs"]) == sorted(CSV_PNGS)
 
 
 def test_plot_script_refuses_coords_of_other_encoders(tmp_path, run_script):
     tables, campaign = _small_inputs(tmp_path)
-    _small_coords(tmp_path / "tsne_coords.npz", ids={**SMALL_IDS, "distill": "distill_small_u100_s0_outro"})
+    _small_coords(tmp_path / "tsne_coords.npz", ids={**SMALL_IDS, "distill": "distill_small_u100_s0_other"})
     r = run_script("plot", "--tables", tables, "--campaign", campaign, "--tsne-coords", tmp_path / "tsne_coords.npz")
-    assert r.returncode == 1 and "erro:" in r.stderr and "distill_small_u100_s0_outro" in r.stderr
+    assert r.returncode == 1 and "error:" in r.stderr and "distill_small_u100_s0_other" in r.stderr
     assert not (run_script.results_dir / "figures").exists()
 
 
@@ -330,7 +330,7 @@ def test_plot_script_fails_when_a_tsne_encoder_is_missing_from_manifest(tmp_path
     _gap().to_csv(tables / "gap.csv", index=False)
     (tables / "diagnostics_test.csv").write_text("encoder_id\nteacher_imagenet\n")
     r = run_script("plot", "--tables", tables, "--campaign", campaign)
-    assert r.returncode == 1 and "erro:" in r.stderr and "random" in r.stderr
+    assert r.returncode == 1 and "error:" in r.stderr and "random" in r.stderr
     assert not (run_script.results_dir / "figures").exists()
 
 
@@ -342,9 +342,9 @@ def test_plot_script_refuses_tables_from_another_campaign(tmp_path, run_script):
     tables.mkdir()
     _main().to_csv(tables / "main.csv", index=False)
     _gap().to_csv(tables / "gap.csv", index=False)
-    (tables / "diagnostics_test.csv").write_text("encoder_id\nteacher_imagenet\nrandom_small_s0\n")  # encoder a mais
+    (tables / "diagnostics_test.csv").write_text("encoder_id\nteacher_imagenet\nrandom_small_s0\n")  # Extra encoder.
     r = run_script("plot", "--tables", tables, "--campaign", campaign)
-    assert r.returncode == 1 and "erro:" in r.stderr and "random_small_s0" in r.stderr
+    assert r.returncode == 1 and "error:" in r.stderr and "random_small_s0" in r.stderr
     assert not (run_script.results_dir / "figures").exists()
 
 
@@ -357,9 +357,9 @@ def test_plot_script_refuses_tables_missing_a_campaign_encoder(tmp_path, run_scr
     tables.mkdir()
     _main().to_csv(tables / "main.csv", index=False)
     _gap().to_csv(tables / "gap.csv", index=False)
-    (tables / "diagnostics_test.csv").write_text("encoder_id\nteacher_imagenet\n")  # falta random_small_s0
+    (tables / "diagnostics_test.csv").write_text("encoder_id\nteacher_imagenet\n")  # Missing random_small_s0.
     r = run_script("plot", "--tables", tables, "--campaign", campaign)
-    assert r.returncode == 1 and "erro:" in r.stderr and "random_small_s0" in r.stderr
+    assert r.returncode == 1 and "error:" in r.stderr and "random_small_s0" in r.stderr
     assert not (run_script.results_dir / "figures").exists()
 
 
@@ -370,19 +370,19 @@ def test_plot_script_refuses_tables_that_are_not_from_the_test_split(tmp_path, r
     _gap().to_csv(tables / "gap.csv", index=False)
     (tables / "diagnostics_val.csv").write_text("encoder_id\n")
     r = run_script("plot", "--tables", tables, "--campaign", tmp_path / "campaign.csv")
-    assert r.returncode == 1 and "erro:" in r.stderr and "diagnostics_test.csv" in r.stderr
+    assert r.returncode == 1 and "error:" in r.stderr and "diagnostics_test.csv" in r.stderr
     assert not (run_script.results_dir / "figures").exists()
 
 
-# --- legibilidade (título, cor do rótulo, notação dos parâmetros, condição u100) ---
+# --- figure legibility: title, label color, parameter notation, and u100 condition ---
 
 def test_ablation_grid_text_contrasts_with_cell():
     value = {(0.5, "small"): .04, (1.0, "small"): .002, (0.5, "large"): -.04, (1.0, "large"): .01}
     ax = plot_ablation_grid(_decoy_gap(lambda u, s: value[u, s])).axes[0]
     color = {t.get_position(): t.get_color() for t in ax.texts}
-    assert color[(0, 0)] == "white"     # azul-escuro (extremo da escala)
-    assert color[(1, 0)] == "white"     # vermelho-escuro
-    assert color[(0, 1)] == "black"     # quase branco (perto de zero)
+    assert color[(0, 0)] == "white"  # Dark blue at the end of the scale.
+    assert color[(1, 0)] == "white"  # Dark red.
+    assert color[(0, 1)] == "black"  # Almost white near zero.
 
 
 def test_ablation_grid_title_fits_in_figure():
@@ -408,12 +408,12 @@ def test_visible_text_is_english():
     for fig in figs:
         ax = fig.axes[0]
         text = " ".join([ax.get_title(), ax.get_xlabel(), ax.get_ylabel()])
-        assert {c for c in text if not c.isascii()} <= {"−", "±"}, text       # sem acentos: nada em português
+        assert {c for c in text if not c.isascii()} <= {"−", "±"}, text  # Allow only the plotted math symbols outside ASCII.
     assert figs[0].axes[0].get_ylabel() == "Linear SVM test accuracy (%)"
     assert "pp" in figs[1].axes[0].get_ylabel() and "(pp)" in figs[2].axes[0].get_title()
 
 
-# --- legibilidade no artigo (largura de texto 6.5 pol.) ---
+# --- legibility at the paper's 6.5 in text width ---
 
 def _emb():
     rng = np.random.default_rng(0)
@@ -427,7 +427,7 @@ def _all_text(fig):
 
 
 def _inside_figure(fig):
-    """Nada desenhado fica fora da figura (a caixa justa conta só o que é desenhado, em polegadas)."""
+    """Check that the tight bounding box of the drawn content fits the figure, in inches."""
     fig.canvas.draw()
     box = fig.get_tightbbox(fig.canvas.get_renderer())
     width, height = fig.get_size_inches()
@@ -435,7 +435,7 @@ def _inside_figure(fig):
 
 
 def _min_print_pt(fig, print_width_in):
-    """Menor fonte (pt) depois de a figura ser escalada para `print_width_in` polegadas de largura."""
+    """Return the smallest font in points after scaling to print_width_in inches."""
     scale = print_width_in / fig.get_figwidth()
     return min(t.get_fontsize() for t in _all_text(fig)) * scale
 
@@ -446,12 +446,12 @@ def test_tsne_panel_is_2x2_without_ticks_and_legend_below():
     axes = fig.axes
     assert [ax.get_title() for ax in axes] == ["Untrained", "VICReg", "Distilled", "Teacher"]
     (a, b, c, d) = (ax.get_position() for ax in axes)
-    assert a.y0 == pytest.approx(b.y0) and c.y0 == pytest.approx(d.y0) and a.y0 > c.y0     # A, B em cima
+    assert a.y0 == pytest.approx(b.y0) and c.y0 == pytest.approx(d.y0) and a.y0 > c.y0  # A and B on top.
     assert a.x0 == pytest.approx(c.x0) and b.x0 == pytest.approx(d.x0) and a.x0 < b.x0
-    assert all(not ax.get_xticks().size and not ax.get_yticks().size for ax in axes)    # sem marcas nem rótulos
+    assert all(not ax.get_xticks().size and not ax.get_yticks().size for ax in axes)  # No axis ticks or labels.
     fig.canvas.draw()
     legend = fig.legends[0].get_window_extent()
-    assert legend.y1 <= min(ax.get_window_extent().y0 for ax in axes)                   # legenda embaixo da grade
+    assert legend.y1 <= min(ax.get_window_extent().y0 for ax in axes)  # Legend below the grid.
     _inside_figure(fig)
     assert _min_print_pt(fig, 6.5) >= 8
 
@@ -466,7 +466,7 @@ def test_tsne_panel_draws_the_given_embedding_with_class_colors():
 
 
 def _real_like_main():
-    """Tabela com B, C, D dentro do zoom e A abaixo dele, para os dois tamanhos."""
+    """Build rows where B, C, and D fit the zoom and A sits below it for both sizes."""
     rows = []
     level = {"random": 0.6, "vicreg": 0.9, "distill": 0.92, "teacher": 0.94}
     for kind in level:
@@ -491,7 +491,7 @@ def test_label_efficiency_grid_full_range_on_top_and_bcd_zoom_below():
         assert list(_plotted(ax)) == ["VICReg", "Distilled", "Teacher"]
         assert ax.get_ylim() == pytest.approx(ZOOM_YLIM) and ax.get_xscale() == "log"
     for size, top, zoom in (("small", top_small, zoom_small), ("large", top_large, zoom_large)):
-        single = _plotted(plot_label_efficiency(main, size).axes[0])                     # mesmos dados das figuras avulsas
+        single = _plotted(plot_label_efficiency(main, size).axes[0])  # Same data as the standalone figures.
         assert _plotted(top) == single
         assert _plotted(zoom) == {k: v for k, v in single.items() if k != "Untrained"}
     assert fig.legends and fig.legends[0].get_title().get_text() == "VICReg and distilled: u100"
@@ -501,9 +501,9 @@ def test_label_efficiency_grid_full_range_on_top_and_bcd_zoom_below():
 
 def test_label_efficiency_grid_keeps_error_bars_as_std():
     fig = plot_label_efficiency_grid(_real_like_main())
-    container = fig.axes[2].containers[0]                                                # B, pequeno, no zoom
-    segs = np.array(container.lines[2][0].get_segments())                               # [ponto, (baixo, alto), (x, y)]
-    assert segs[:, 1, 1] - segs[:, 0, 1] == pytest.approx([2 * 100 * 0.002] * 4)       # ± std, em pp
+    container = fig.axes[2].containers[0]  # B, small student, zoom panel.
+    segs = np.array(container.lines[2][0].get_segments())  # Point, (lower bound, upper bound), and (x, y).
+    assert segs[:, 1, 1] - segs[:, 0, 1] == pytest.approx([2 * 100 * 0.002] * 4)  # Plus or minus seed standard deviation in percentage points.
 
 
 def test_label_efficiency_grid_without_bc():

@@ -1,6 +1,6 @@
-"""Probes sobre features em cache: `select` escolhe C/gamma (uma vez); `run` avalia os probes.
+"""Probe cached features: select chooses C/gamma once, and run evaluates the probes.
 
-Nunca sobrescreve: se a saída já existe, não faz nada e sai com código 3.
+If the output already exists, leave it intact and exit with code 3.
 """
 import argparse
 import json
@@ -16,12 +16,12 @@ from protocol import PROBES
 from provenance import tracked, utc_stamp, write_new
 
 SVM_PARAMS_PATH = Path("artifacts/svm_params.json")
-PRELIM_SVM_PARAMS = {"linear_C": 1.0, "rbf_C": None, "rbf_gamma": None}  # val sem C/gamma congelados
+PRELIM_SVM_PARAMS = {"linear_C": 1.0, "rbf_C": None, "rbf_gamma": None}  # Validation results without fixed C/gamma.
 
 
 def refuse(path):
-    print(f"já existe, nada feito: {path}")
-    print("para regenerar, mova antes:")
+    print(f"already exists; nothing done: {path}")
+    print("move the existing file before regenerating:")
     print(f"  python -c \"from provenance import supersede; supersede({str(path)!r})\"")
     raise SystemExit(3)
 
@@ -32,7 +32,7 @@ def select(args, rec):
     try:
         encoder = svm_reference(pd.read_csv(args.campaign))
     except (ValueError, OSError) as exc:
-        raise SystemExit(f"erro: {exc}")  # código 1; `tracked` guarda a causa no log
+        raise SystemExit(f"error: {exc}")  # Exit 1; tracked records the cause.
     x, y, _ = load_features(encoder, "train")
     params = select_svm_params(x, y, rbf_subset=rbf_cap_indices())
     data = {"encoder_id": encoder, **params, "created_at": utc_stamp()}
@@ -58,16 +58,16 @@ def run(args, rec):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
-    p_sel = sub.add_parser("select", help="escolhe C/gamma por CV no encoder de referência")
+    p_sel = sub.add_parser("select", help="choose C/gamma by cross-validation on the reference encoder")
     p_sel.add_argument("--campaign", type=Path, default=Path("artifacts/campaign.csv"))
     p_sel.add_argument("--out", type=Path, default=SVM_PARAMS_PATH)
-    p_run = sub.add_parser("run", help="avalia os probes de um encoder")
+    p_run = sub.add_parser("run", help="evaluate the probes for one encoder")
     p_run.add_argument("--encoder-id", required=True)
     p_run.add_argument("--split", choices=["val", "test"], required=True)
-    p_run.add_argument("--svm-params", type=Path, help=f"C/gamma congelados, p.ex. {SVM_PARAMS_PATH}")
+    p_run.add_argument("--svm-params", type=Path, help=f"fixed C/gamma, e.g. {SVM_PARAMS_PATH}")
     args = parser.parse_args()
     if args.cmd == "run" and args.split == "test" and args.svm_params is None:
-        parser.error("--split test exige --svm-params (C/gamma congelados)")
+        parser.error("--split test requires --svm-params (fixed C/gamma)")
 
     with tracked(f"probe {args.cmd}", sys.argv[1:]) as rec:
         (select if args.cmd == "select" else run)(args, rec)

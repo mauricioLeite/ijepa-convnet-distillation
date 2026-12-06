@@ -92,7 +92,7 @@ def test_run_diagnostics_leaves_backbone_in_train_mode(monkeypatch):
 
 def _models():
     torch.manual_seed(1)
-    return BB(), torch.nn.Sequential(torch.nn.Linear(4, 4), torch.nn.Dropout(0.5))  # Dropout exercita o RNG global
+    return BB(), torch.nn.Sequential(torch.nn.Linear(4, 4), torch.nn.Dropout(0.5))  # Dropout uses the global RNG.
 
 
 def _args(tmp_path, **kw):
@@ -112,7 +112,7 @@ def test_diagnostics_only_every_n_epochs_and_last(tmp_path, tiny_images):
     train_loop(a, d, bb, pj, tiny_loader(tiny_images), loss_fn, diagnostics_fn=diag, device="cpu")
     m = read_metrics(d)
     assert m.knn_val.notna().tolist() == [False, True, False, True, True] and bb.training
-    assert modes == [False, False, False]  # diagnóstico roda em eval()
+    assert modes == [False, False, False]  # Diagnostics run in evaluation mode.
 
 
 def test_resume_after_failure_matches_continuous_run(tmp_path, tiny_images):
@@ -125,18 +125,18 @@ def test_resume_after_failure_matches_continuous_run(tmp_path, tiny_images):
     calls = {"n": 0}
     def failing(batch, backbone, projector):
         calls["n"] += 1
-        if calls["n"] == 6:  # 2 passos por época: cai no 2º passo da época 3
-            raise RuntimeError("queda")
+        if calls["n"] == 6:  # Two steps per epoch, with a failure at the second step of epoch 3.
+            raise RuntimeError("crash")
         return loss_fn(batch, backbone, projector)
     bb, pj = _models()
-    with pytest.raises(RuntimeError, match="queda"):
+    with pytest.raises(RuntimeError, match="crash"):
         train_loop(a, d, bb, pj, tiny_loader(tiny_images), failing, diagnostics_fn=_DIAG, device="cpu")
     run = json.loads((d / "run.json").read_text())
-    assert run["status"] == "failed" and run["attempts"][0]["status"] == "failed" and "queda" in run["attempts"][0]["error"]
+    assert run["status"] == "failed" and run["attempts"][0]["status"] == "failed" and "crash" in run["attempts"][0]["error"]
     assert (d / "last.pt").exists() and not (d / "final.pt").exists()
-    assert "queda" in (d / "train.log").read_text()
+    assert "crash" in (d / "train.log").read_text()
 
-    torch.manual_seed(123)  # estado global diferente: a retomada tem de restaurar o do checkpoint
+    torch.manual_seed(123)  # Change the global RNG state to check that resuming restores the saved state.
     bb2, pj2 = BB(), torch.nn.Sequential(torch.nn.Linear(4, 4), torch.nn.Dropout(0.5))
     train_loop(a, d, bb2, pj2, tiny_loader(tiny_images), loss_fn, diagnostics_fn=_DIAG, device="cpu")
 
@@ -171,21 +171,21 @@ def test_finished_run_is_refused_without_touching_it(tmp_path, tiny_images):
     bb, pj = _models()
     train_loop(a, d, bb, pj, tiny_loader(tiny_images), loss_fn, diagnostics_fn=_DIAG, device="cpu")
     before = (d / "final.pt").read_bytes(), (d / "run.json").read_text(), (d / "metrics.csv").read_text()
-    with pytest.raises(RuntimeError, match="concluído"):
+    with pytest.raises(RuntimeError, match="already finished"):
         train_loop(a, d, *_models(), tiny_loader(tiny_images), loss_fn, diagnostics_fn=_DIAG, device="cpu")
     assert before == ((d / "final.pt").read_bytes(), (d / "run.json").read_text(), (d / "metrics.csv").read_text())
 
 
 def test_nan_weights_with_finite_loss_fail_before_saving_checkpoint(tmp_path, tiny_images):
-    """Passo final com loss finita e gradiente NaN: AdamW deixa pesos NaN; last.pt não pode guardá-los."""
+    """Keep NaN weights out of last.pt when AdamW encounters NaN gradients despite a finite loss."""
     a = _args(tmp_path)
     d = create_run(a)
     seen = {"n": 0}
     def nan_grad_on_last_step_of_epoch_2(batch, backbone, projector):
         seen["n"] += 1
         loss = loss_fn(batch, backbone, projector)
-        if seen["n"] == 4:  # 2 passos por época: último passo da época 2
-            return loss + 0 * torch.sqrt((projector[0].weight * 0).sum())  # loss finita, gradiente NaN
+        if seen["n"] == 4:  # Last step of epoch 2, with two steps per epoch.
+            return loss + 0 * torch.sqrt((projector[0].weight * 0).sum())  # Finite loss and NaN gradients.
         return loss
     bb, pj = _models()
     with pytest.raises(FloatingPointError):
@@ -196,7 +196,7 @@ def test_nan_weights_with_finite_loss_fail_before_saving_checkpoint(tmp_path, ti
 
 def test_setup_failure_does_not_leave_a_running_attempt(tmp_path, tiny_images, monkeypatch):
     import training.loop as L
-    def broken(*a, **kw): raise OSError("tb indisponível")
+    def broken(*a, **kw): raise OSError("TensorBoard unavailable")
     monkeypatch.setattr(L, "SummaryWriter", broken)
     a = _args(tmp_path)
     d = create_run(a)

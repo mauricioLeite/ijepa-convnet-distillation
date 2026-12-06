@@ -84,7 +84,7 @@ def test_linear_svm_converges_on_student_features(frac, C):
     import evaluation.features as F
     from dataset.splits import labeled_subset
     if not (F.features_dir("random_small_s0") / "train.npz").exists():
-        pytest.skip("features/random_small_s0/train.npz ausente")
+        pytest.skip("missing features/random_small_s0/train.npz")
     x, y, _ = F.load_features("random_small_s0", "train")
     rel = labeled_subset(frac, 0)
     with warnings.catch_warnings():

@@ -25,8 +25,8 @@ RUN groupadd --gid "$USER_GID" vscode \
 
 WORKDIR /workspace
 COPY pyproject.toml uv.lock ./
-# O lock já inclui os wheels CUDA do PyTorch e suas bibliotecas NVIDIA.
-# O ambiente fica fora do diretório que será montado pelo Compose.
+# The lockfile includes the PyTorch CUDA wheels and their NVIDIA libraries.
+# The environment lives outside the directory mounted by Compose.
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-install-project \
     && chown -R vscode:vscode /opt/venv

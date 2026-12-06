@@ -1,10 +1,11 @@
-"""Salva as inicializações pareadas dos estudantes e o arquivo SHA256SUMS.
+"""Save paired student initializations and the SHA256SUMS file.
 
-Nunca sobrescreve. Sem SHA256SUMS no destino: gera tudo; se algum .pt já existe, não escreve
-nada e sai com código 3. Com SHA256SUMS (p.ex. num clone, onde os .pt não são versionados):
-gera os .pt ausentes num diretório temporário, confere cada um contra o SHA256SUMS e só então
-copia os que faltam; hash divergente é erro (código 1) e nada é copiado. Tudo presente e
-conferido: código 3.
+If the destination has no SHA256SUMS, generate all files. If any .pt file already
+exists in that case, leave the destination intact and exit with code 3.
+When SHA256SUMS is present, as in a clean clone, generate missing .pt files in a
+temporary directory and verify their hashes before copying them. A hash mismatch
+exits with code 1 and copies nothing. If all files exist and pass verification,
+exit with code 3.
 """
 import argparse
 import hashlib
@@ -32,32 +33,32 @@ def _read_sums(path: Path, expected_names: list[str]) -> dict[str, str]:
     for line in path.read_text(encoding="utf-8").splitlines():
         parts = line.split()
         if len(parts) != 2 or len(parts[0]) != 64:
-            raise SystemExit(f"erro: linha inválida em {path}: {line!r}")
+            raise SystemExit(f"error: invalid line in {path}: {line!r}")
         sums[parts[1].lstrip("*")] = parts[0]
     if sorted(sums) != sorted(expected_names):
-        raise SystemExit(f"erro: {path} lista {sorted(sums)}; esperado {sorted(expected_names)}")
+        raise SystemExit(f"error: {path} lists {sorted(sums)}; expected {sorted(expected_names)}")
     return sums
 
 
 def _refuse(existing: list[Path]) -> None:
-    print(f"já existe, nada feito: {', '.join(map(str, existing))}")
-    print("para regenerar tudo, mova os existentes antes:")
+    print(f"already exists; nothing done: {', '.join(map(str, existing))}")
+    print("move existing files before regenerating the full set:")
     print(f"  python -c \"from provenance import supersede; {'; '.join(f'supersede({str(p)!r})' for p in existing)}\"")
     raise SystemExit(3)
 
 
 def _restore_from_sums(out_dir: Path, pairs: list, pt_names: list[str], rec: dict) -> None:
-    """Confere os .pt presentes, gera os ausentes num temporário e só copia se todos baterem."""
+    """Verify existing .pt files, generate missing files temporarily, and copy only if all hashes match."""
     sums_path = out_dir / "SHA256SUMS"
     sums = _read_sums(sums_path, pt_names)
     present = [n for n in pt_names if (out_dir / n).exists()]
     bad = [n for n in present if sha256_file(out_dir / n) != sums[n]]
     if bad:
-        raise SystemExit(f"erro: hash divergente de {sums_path} em {', '.join(str(out_dir / n) for n in bad)}; "
-                         "nada feito")
+        raise SystemExit(f"error: hash mismatch against {sums_path}: {', '.join(str(out_dir / n) for n in bad)}; "
+                         "nothing done")
     missing = [(pair, n) for pair, n in zip(pairs, pt_names) if n not in present]
     if not missing:
-        print(f"conferido contra {sums_path}")
+        print(f"verified against {sums_path}")
         _refuse([out_dir / n for n in pt_names] + [sums_path])
 
     with tempfile.TemporaryDirectory(prefix="save_inits_") as tmp:
@@ -67,11 +68,11 @@ def _restore_from_sums(out_dir: Path, pairs: list, pt_names: list[str], rec: dic
             (tmp / name).write_bytes(data)
         bad = [n for _, n in missing if sha256_file(tmp / n) != sums[n]]
         if bad:
-            raise SystemExit(f"erro: inits gerados divergem de {sums_path} em {', '.join(bad)} "
-                             "(ambiente diferente?); nada copiado")
+            raise SystemExit(f"error: generated initializations differ from {sums_path}: {', '.join(bad)} "
+                             "(different environment?); nothing copied")
         for _, name in missing:
             rec["outputs"].append(str(write_new(out_dir / name, (tmp / name).read_bytes())))
-    print(f"restaurados e conferidos contra {sums_path}: {', '.join(n for _, n in missing)}")
+    print(f"restored and verified against {sums_path}: {', '.join(n for _, n in missing)}")
 
 
 def main():
@@ -95,7 +96,7 @@ def main():
             rec["outputs"].append(str(write_new(args.out_dir / name, data)))
             sums.append(f"{hashlib.sha256(data).hexdigest()}  {name}\n")
             if seed == SEEDS[size][0]:
-                print(f"{size}: {n_params:,} parâmetros")
+                print(f"{size}: {n_params:,} parameters")
         rec["outputs"].append(str(write_new(args.out_dir / "SHA256SUMS", "".join(sums))))
 
 

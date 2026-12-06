@@ -1,8 +1,8 @@
-"""Figuras do relatório a partir das tabelas agregadas (`main`, `gap`) e dos embeddings t-SNE.
+"""Draw report figures from aggregated main and gap tables and t-SNE embeddings.
 
-Cada função devolve uma `Figure`; quem grava é o script. Célula sem dados
-fica vazia, sem erro. `tsne_coords_bytes`/`load_tsne_coords` serializam as
-coordenadas do t-SNE, para redesenhar o painel sem features.
+Each function returns a Figure for the script to save. Empty data cells are
+left blank. tsne_coords_bytes and load_tsne_coords let the script redraw the
+t-SNE panel from stored coordinates without feature files.
 """
 import io
 import json
@@ -17,35 +17,35 @@ import protocol as P
 from models.student import count_parameters, make_student
 
 LETTERS = {"random": "A", "vicreg": "B", "distill": "C", "teacher": "D"}
-# Texto visível das figuras: em inglês (vão para o artigo), com ponto decimal.
+# Use English labels and decimal points for the paper figures.
 KIND_NAMES = {"random": "Untrained", "vicreg": "VICReg", "distill": "Distilled", "teacher": "Teacher"}
-# Índice -> classe do EuroSAT: ordem alfabética das pastas (`torchvision.datasets.EuroSAT.classes`).
+# EuroSAT class indices follow the alphabetical directory order in torchvision.datasets.EuroSAT.classes.
 EUROSAT_CLASSES = ("AnnualCrop", "Forest", "HerbaceousVegetation", "Highway", "Industrial",
                    "Pasture", "PermanentCrop", "Residential", "River", "SeaLake")
-PERCENT = 100  # acurácias e ganhos viram % e pontos percentuais só na hora de desenhar
-# Okabe-Ito (seguro para daltônicos), uma cor e um marcador fixos por kind.
+PERCENT = 100  # Convert accuracy and gains to percentages and percentage points for plotting.
+# Use the colorblind-safe Okabe-Ito palette with a fixed color and marker for each kind.
 COLORS = {"random": "#999999", "vicreg": "#E69F00", "distill": "#0072B2", "teacher": "#009E73"}
 MARKERS = {"random": "o", "vicreg": "s", "distill": "^", "teacher": "D"}
 LINEAR = "linear"
-# Faixa do zoom (%) da figura combinada: contém todos os pontos e barras de B, C, D (85.3 a 97.1 nas tabelas finais).
+# The combined figure's zoom range contains all B, C, and D points and bars (85.3% to 97.1% in the final tables).
 ZOOM_YLIM = (84, 98)
-# Figuras de largura total do artigo (6.5 pol.): desenhadas no tamanho de impressão, fontes em pt reais.
+# Draw full-width figures at the paper's print width (6.5 in) with actual font sizes in points.
 TEXT_WIDTH = 6.5
 SMALL_FONT, FONT = 8, 9
 
 
 def params_by_size():
-    """Parâmetros de cada estudante, contados na arquitetura (`P.SIZES`)."""
+    """Count parameters for each student architecture in P.SIZES."""
     return {s: count_parameters(make_student(s)) for s in P.SIZES}
 
 
 def _params_label(n):
-    """Parâmetros em milhões com ponto decimal ("1.23 M"): sem separador de milhar ambíguo."""
+    """Format parameter counts in millions with a decimal point, for example '1.23 M'."""
     return f"{n / 1e6:.2f} M"
 
 
 def _text_color(rgba):
-    """Preto ou branco, o de maior contraste (WCAG) com o fundo `rgba`."""
+    """Choose black or white based on higher WCAG contrast against the background rgba."""
     lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgba[:3]]
     luminance = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
     return "black" if (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) else "white"
@@ -55,7 +55,7 @@ U100_NOTE = "VICReg and distilled: u100"
 
 
 def _yerr(std):
-    """Barras de erro (em pontos percentuais); sem barra onde o desvio é NaN (um único seed)."""
+    """Return percentage-point error bars. A single seed has NaN standard deviation."""
     return None if std.isna().all() else std.fillna(0) * PERCENT
 
 
@@ -64,7 +64,7 @@ def _kind_label(kind):
 
 
 def _select(main, kind, size):
-    """Linhas do SVM linear de um kind. B/C: condição 100% de dados; D não tem size."""
+    """Select linear SVM rows for one kind. B/C use 100% of the data and D has no size."""
     rows = main[(main.kind == kind) & (main.probe == LINEAR)]
     if kind != "teacher":
         rows = rows[rows["size"] == size]
@@ -74,7 +74,7 @@ def _select(main, kind, size):
 
 
 def _draw_label_efficiency(ax, main, size, kinds=tuple(LETTERS), **style):
-    """Uma linha por kind (SVM linear, teste) contra a fração rotulada, eixo x log; `style` vai para `errorbar`."""
+    """Draw one linear SVM test curve per kind against labeled fraction on a log axis. Pass style to errorbar."""
     for kind in kinds:
         rows = _select(main, kind, size)
         if rows.empty:
@@ -87,27 +87,27 @@ def _draw_label_efficiency(ax, main, size, kinds=tuple(LETTERS), **style):
 
 
 def plot_label_efficiency(main, size):
-    """Acurácia do SVM linear (teste) contra a fração rotulada, uma linha por kind."""
+    """Plot linear SVM test accuracy against labeled fraction, one curve per kind."""
     fig, ax = plt.subplots(figsize=(5, 4))
     _draw_label_efficiency(ax, main, size)
     ax.set_xlabel("Labeled fraction (log scale)")
     ax.set_ylabel("Linear SVM test accuracy (%)")
     ax.set_title(f"Label efficiency, {size} student\n({U100_NOTE})")
     if ax.get_legend_handles_labels()[0]:
-        ax.legend(loc="center left")  # fixa: com "best" a caixa muda de lugar conforme a largura dos rótulos
+        ax.legend(loc="center left")  # Keep the legend placement stable across label widths.
     fig.tight_layout()
     return fig
 
 
 def plot_label_efficiency_grid(main, zoom=ZOOM_YLIM):
-    """Grade 2×2: colunas = estudante pequeno, grande; em cima A–D na faixa toda, embaixo B, C, D com zoom no eixo y."""
+    """Plot A–D on the full scale above a zoom of B, C, and D, in columns for the two student sizes."""
     sizes = tuple(P.SIZES)
     fig, axes = plt.subplots(2, len(sizes), figsize=(TEXT_WIDTH, 5.6), sharey="row")
     for j, size in enumerate(sizes):
         top, bottom = axes[0, j], axes[1, j]
-        _draw_label_efficiency(top, main, size, markersize=5)       # marcadores menores: barras de erro visíveis
+        _draw_label_efficiency(top, main, size, markersize=5)  # Smaller markers keep error bars visible.
         _draw_label_efficiency(bottom, main, size, kinds=("vicreg", "distill", "teacher"), markersize=5)
-        top.axhspan(*zoom, color="0.92", zorder=0)              # faixa ampliada embaixo
+        top.axhspan(*zoom, color="0.92", zorder=0)  # Highlight the range enlarged below.
         bottom.set_ylim(*zoom)
         top.set_title(f"{size.capitalize()} student", fontsize=FONT)
         bottom.set_title(f"{size.capitalize()} student, zoom ({zoom[0]}–{zoom[1]}%)", fontsize=FONT)
@@ -130,8 +130,8 @@ def _gap_linear(gap):
 
 
 def plot_gap_vs_params(gap):
-    """Ganho C−B contra o número de parâmetros, uma linha por fração rotulada (condição 100%)."""
-    fig, ax = plt.subplots(figsize=(0.6 * TEXT_WIDTH, 3.0))  # desenhada no tamanho em que entra no artigo
+    """Plot C−B against parameter count, one line per labeled fraction, with 100% of unlabeled data."""
+    fig, ax = plt.subplots(figsize=(0.6 * TEXT_WIDTH, 3.0))  # Draw at the size used in the paper.
     rows = _gap_linear(gap)
     rows = rows[rows.unlabeled_frac == 1.0]
     params = params_by_size()
@@ -146,14 +146,14 @@ def plot_gap_vs_params(gap):
     ax.set_xlabel("Student parameters (log scale)", fontsize=FONT)
     ax.set_ylabel("Gap over VICReg (pp, linear SVM)", fontsize=FONT)
     ax.tick_params(labelsize=SMALL_FONT)
-    if ax.get_legend_handles_labels()[0]:   # sem título: a legenda e a legenda do artigo dizem o que é
-        ax.legend(fontsize=SMALL_FONT, ncol=2, loc="lower center", bbox_to_anchor=(0.5, 0.08))  # acima do zero
+    if ax.get_legend_handles_labels()[0]:  # The legend and paper caption identify the plot.
+        ax.legend(fontsize=SMALL_FONT, ncol=2, loc="lower center", bbox_to_anchor=(0.5, 0.08))  # Above zero.
     fig.tight_layout()
     return fig
 
 
 def plot_ablation_grid(gap):
-    """Grade 2×2 (fração de dados × tamanho) com `gap_mean ± gap_std` anotado em pp; 100% dos rótulos, SVM linear."""
+    """Plot C−B in percentage points by unlabeled fraction and student size at 100% labels, using linear SVM."""
     fracs, sizes = P.UNLABELED_FRACS, tuple(P.SIZES)
     rows = _gap_linear(gap)
     rows = rows[rows.label_frac == 1.0]
@@ -170,7 +170,7 @@ def plot_ablation_grid(gap):
                 texts[i, j] = f"{mean:+.2f}" + ("" if np.isnan(std) else f" ± {std:.2f}")
     fig, ax = plt.subplots(figsize=(5, 4))
     limit = np.nanmax(np.abs(values)) if texts else 1.0
-    image = ax.imshow(np.ma.masked_invalid(values), cmap="RdBu", vmin=-limit, vmax=limit)  # azul: C melhor que B
+    image = ax.imshow(np.ma.masked_invalid(values), cmap="RdBu", vmin=-limit, vmax=limit)  # Blue means C exceeds B.
     for (i, j), text in texts.items():
         ax.text(j, i, text, ha="center", va="center", color=_text_color(image.to_rgba(values[i, j])))
     ax.set_xticks(range(len(sizes)), [f"{s} ({_params_label(params[s])})" for s in sizes])
@@ -183,9 +183,9 @@ def plot_ablation_grid(gap):
 
 
 def plot_tsne_panel(embeddings, labels):
-    """Grade 2×2 de t-SNE (A, B em cima; C, D embaixo), cor = classe, legenda embaixo. As chaves são os kinds.
+    """Draw a 2×2 t-SNE grid with A/B above C/D, class colors, and a legend below.
 
-    Sem marcas nos eixos: as coordenadas do t-SNE não têm significado.
+    Inputs are keyed by encoder kind. Omit axis ticks because the coordinates have no inherent meaning.
     """
     fig, axes = plt.subplots(2, 2, figsize=(TEXT_WIDTH, 7.0))
     cmap = plt.get_cmap("tab10")
@@ -206,10 +206,10 @@ def plot_tsne_panel(embeddings, labels):
 
 
 def tsne_coords_bytes(embeddings, labels, encoder_ids, params) -> bytes:
-    """Conteúdo de `tsne_coords.npz`: coordenadas 2-D e rótulos de cada painel, mais `meta` em JSON.
+    """Serialize 2D coordinates and labels for each panel, plus JSON metadata.
 
-    `meta` = {"encoder_ids": {kind: encoder_id}, "params": params}. Os arrays guardam o dtype
-    original, de modo que `load_tsne_coords` devolve exatamente o que `plot_tsne_panel` desenhou.
+    meta contains encoder_ids and params. Preserve array dtypes so load_tsne_coords
+    returns the coordinates and labels supplied to plot_tsne_panel.
     """
     arrays = {}
     for kind in LETTERS:
@@ -222,28 +222,28 @@ def tsne_coords_bytes(embeddings, labels, encoder_ids, params) -> bytes:
 
 
 def load_tsne_coords(path):
-    """(embeddings, labels, encoder_ids, params) de um `tsne_coords.npz`; ValueError se faltar painel ou a forma não bater."""
+    """Load embeddings, labels, encoder IDs, and parameters, checking panel presence and shapes."""
     with np.load(path, allow_pickle=False) as z:
         missing = [k for kind in LETTERS for k in (f"coords_{kind}", f"labels_{kind}") if k not in z.files]
         if missing or "meta" not in z.files:
-            raise ValueError(f"{path}: não é um tsne_coords.npz (faltam {missing or ['meta']})")
+            raise ValueError(f"{path}: invalid tsne_coords.npz (missing {missing or ['meta']})")
         meta = json.loads(str(z["meta"]))
         embeddings = {kind: z[f"coords_{kind}"] for kind in LETTERS}
         labels = {kind: z[f"labels_{kind}"] for kind in LETTERS}
     for kind in LETTERS:
         z2, y = embeddings[kind], labels[kind]
         if z2.ndim != 2 or z2.shape[1] != 2 or y.shape != (len(z2),):
-            raise ValueError(f"{path}: painel {kind} com formas {z2.shape}/{y.shape} (esperado (n, 2)/(n,))")
+            raise ValueError(f"{path}: panel {kind} has shapes {z2.shape}/{y.shape} (expected (n, 2)/(n,))")
     return embeddings, labels, meta["encoder_ids"], meta["params"]
 
 
-# (size, seed, unlabeled_frac) dos quatro painéis t-SNE; None onde não se aplica.
+# (size, seed, unlabeled_frac) for the four t-SNE panels, with None where a field does not apply.
 TSNE_KEYS = {"random": ("small", 0, None), "vicreg": ("small", 0, 1.0),
              "distill": ("small", 0, 1.0), "teacher": (None, None, None)}
 
 
 def tsne_encoder_ids(campaign):
-    """`encoder_id` de cada painel, procurado nas linhas do manifesto (exatamente uma por painel)."""
+    """Find one manifest encoder_id for each t-SNE panel."""
     ids = {}
     for kind, (size, seed, frac) in TSNE_KEYS.items():
         rows = campaign[campaign.kind == kind]
@@ -252,7 +252,7 @@ def tsne_encoder_ids(campaign):
         if frac is not None:
             rows = rows[rows.unlabeled_frac == frac]
         if len(rows) != 1:
-            raise ValueError(f"manifesto sem exatamente um encoder para o painel t-SNE {kind} "
-                             f"(size={size}, seed={seed}, unlabeled_frac={frac}): achei {len(rows)}")
+            raise ValueError(f"expected one manifest encoder for t-SNE panel {kind} "
+                             f"(size={size}, seed={seed}, unlabeled_frac={frac}): found {len(rows)}")
         ids[kind] = rows.encoder_id.iloc[0]
     return ids

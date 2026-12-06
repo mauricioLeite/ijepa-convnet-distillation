@@ -35,9 +35,9 @@ def _check_run(kind, size, run_dir):
     """Config of a trained run; ValueError if the run is of another method or size."""
     cfg = load_config(Path(run_dir))
     if cfg.method != kind:
-        raise ValueError(f"{run_dir} é um run {cfg.method!r}, não {kind!r}")
+        raise ValueError(f"{run_dir} uses method {cfg.method!r}, expected {kind!r}")
     if size is not None and size != cfg.size:
-        raise ValueError(f"{run_dir} é um run de tamanho {cfg.size!r}, não {size!r}")
+        raise ValueError(f"{run_dir} uses student size {cfg.size!r}, expected {size!r}")
     return cfg
 
 
@@ -51,7 +51,7 @@ def load_encoder(kind, size=None, seed=None, run_dir=None, teacher_norm=TEACHER_
         return model
     if kind == "teacher":
         return IJepaTeacher(norm=teacher_norm)
-    raise ValueError(f"kind desconhecido: {kind!r}")
+    raise ValueError(f"unknown encoder kind: {kind!r}")
 
 
 def extract_splits(kind, splits, size=None, seed=None, run_dir=None, teacher_norm=TEACHER_NORM,
@@ -59,7 +59,7 @@ def extract_splits(kind, splits, size=None, seed=None, run_dir=None, teacher_nor
     """Extract and save the missing splits; validate the existing ones. Returns split -> "exists"|"written"."""
     bad = [s for s in splits if s not in SPLITS]
     if bad or len(set(splits)) != len(splits):
-        raise ValueError(f"splits inválidos ou repetidos: {list(splits)!r} (permitidos: {SPLITS})")
+        raise ValueError(f"invalid or duplicate splits: {list(splits)!r} (allowed: {SPLITS})")
     if kind in ("vicreg", "distill"):
         _check_run(kind, size, run_dir)  # also when every split already exists and no encoder is loaded
     args = dict(size=size, seed=seed, run_dir=run_dir, teacher_norm=teacher_norm)
@@ -77,7 +77,7 @@ def extract_splits(kind, splits, size=None, seed=None, run_dir=None, teacher_nor
         for split in missing:
             feats, labels = extract_features(encoder, supervised_loader(split, num_workers=num_workers), device)
             # the files must be the ones the weights came from: re-read the identity before saving
-            check_meta(expected_identity(kind, **args), expected, f"{enc_id}/{split}: encoder mudou durante a extração")
+            check_meta(expected_identity(kind, **args), expected, f"{enc_id}/{split}: encoder changed during extraction")
             save_features(enc_id, split, feats, labels, indices[split], expected)
             status[split] = "written"
     return {s: status[s] for s in splits}

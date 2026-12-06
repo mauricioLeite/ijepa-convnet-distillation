@@ -36,22 +36,22 @@ def test_roundtrip_and_no_overwrite(roots):
 def test_rejects_incompatible_cache(roots, monkeypatch):
     import models.student as S
     f, y, idx = _val()
-    # 1. índices fora da ordem de splits["val"]
+    # 1. Indices in a different order from splits["val"].
     F.save_features("teacher_half", "val", f, y, idx[::-1].copy(), F.expected_identity("teacher", teacher_norm="half"))
     with pytest.raises(ValueError):
         F.load_features("teacher_half", "val")
-    # 2. inicialização trocada depois da extração
+    # 2. Initialization replaced after extraction.
     S.INITS_DIR.mkdir()
     torch.save({"w": torch.zeros(1)}, S.init_path("small", 0))
     F.save_features("random_small_s0", "val", f, y, idx, F.expected_identity("random", size="small", seed=0))
     torch.save({"w": torch.ones(1)}, S.init_path("small", 0))
     with pytest.raises(ValueError):
         F.load_features("random_small_s0", "val")
-    # 3. norma diferente da pedida, em chamada Python com expected
+    # 3. Normalization differs from expected in the Python call.
     F.save_features("teacher_imagenet", "val", f, y, idx, F.expected_identity("teacher", teacher_norm="imagenet"))
     with pytest.raises(ValueError):
         F.load_features("teacher_imagenet", "val", expected=F.expected_identity("teacher", teacher_norm="half"))
-    # 4. revisão do professor diferente da fixada em protocol
+    # 4. Teacher revision differs from the fixed protocol revision.
     monkeypatch.setattr(F, "TEACHER_REVISION", "0" * 40)
     with pytest.raises(ValueError):
         F.load_features("teacher_imagenet", "val")
@@ -69,7 +69,7 @@ def test_trained_run_identity(roots):
     F.load_features(eid, "val")
     with pytest.raises(ValueError):
         F.expected_identity("distill", run_dir=run)
-    torch.save({"w": torch.ones(1)}, run / "final.pt")  # checkpoint trocado depois da extração
+    torch.save({"w": torch.ones(1)}, run / "final.pt")  # Replace the checkpoint after extraction.
     with pytest.raises(ValueError):
         F.load_features(eid, "val")
 
@@ -78,22 +78,22 @@ def test_save_refuses_mismatched_encoder_id(roots):
     S.INITS_DIR.mkdir()
     torch.save({"w": torch.zeros(1)}, S.init_path("small", 1))
     f, y, idx = _val()
-    with pytest.raises(ValueError):  # identidade da seed 1 sob o nome da seed 0
+    with pytest.raises(ValueError):  # Seed 1 identity under the seed 0 name.
         F.save_features("random_small_s0", "val", f, y, idx, F.expected_identity("random", size="small", seed=1))
-    with pytest.raises(ValueError):  # identidade do professor sob o nome de um random
+    with pytest.raises(ValueError):  # Teacher identity under an untrained encoder's name.
         F.save_features("random_large_s0", "val", f, y, idx, F.expected_identity("teacher", teacher_norm="half"))
     assert not (roots / "features").exists()
 
 def test_load_rejects_mismatched_encoder_id(roots):
     f, y, idx = _val()
     F.save_features("teacher_half", "val", f, y, idx, F.expected_identity("teacher", teacher_norm="half"))
-    # par montado à mão: json e npz de teacher_half copiados para outro nome
+    # Manually copy the teacher_half JSON and NPZ files under another name.
     src, dst = F.features_dir("teacher_half"), F.features_dir("random_large_s0")
     dst.mkdir(parents=True)
     for ext in ("npz", "json"):
         (dst / f"val.{ext}").write_bytes((src / f"val.{ext}").read_bytes())
     meta = json.loads((dst / "val.json").read_text())
-    meta["encoder_id"] = "random_large_s0"  # até o campo encoder_id foi ajustado
+    meta["encoder_id"] = "random_large_s0"  # Also change the encoder_id field.
     (dst / "val.json").write_text(json.dumps(meta))
     with pytest.raises(ValueError):
         F.load_features("random_large_s0", "val")
@@ -118,5 +118,5 @@ def test_run_dir_spelling_does_not_change_identity(roots, monkeypatch):
     f, y, idx = _val()
     eid = F.encoder_id("vicreg", run_dir=run)
     assert eid == F.encoder_id("vicreg", run_dir=rel) == run.name
-    F.save_features(eid, "val", f, y, idx, ident_abs)          # grava com uma grafia ...
-    F.load_features(eid, "val", expected=ident_rel)            # ... e lê com a outra
+    F.save_features(eid, "val", f, y, idx, ident_abs)  # Save with an absolute path.
+    F.load_features(eid, "val", expected=ident_rel)  # Read with the relative path.

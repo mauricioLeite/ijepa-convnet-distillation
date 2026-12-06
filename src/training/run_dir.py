@@ -1,9 +1,8 @@
-"""Tudo o que é persistido em `results/runs/<run_id>/`.
+"""Files persisted in `results/runs/<run_id>/`.
 
-config.json (imutável), run.json (status e tentativas), train.log, metrics.csv
-(append-only), last.pt (troca atômica) e final.pt (escrito uma única vez).
-Nada aqui apaga ou sobrescreve dados: as únicas regravações são run.json e last.pt,
-sempre por troca atômica.
+config.json is immutable. run.json records the status and attempts, train.log holds
+the training log, and metrics.csv is append-only. run.json and last.pt are the only
+files replaced in place, and both are replaced atomically. final.pt is written once.
 """
 import csv
 import glob
@@ -29,11 +28,11 @@ def _read_json(path: Path) -> dict:
 
 
 def create_run(a: TrainArgs, stamp: str | None = None) -> Path:
-    """Cria a pasta do run com config.json e run.json; FileExistsError se a pasta já existe."""
+    """Create a run directory with config.json and run.json, raising FileExistsError if it already exists."""
     rid = run_id(a, stamp)
     run_dir = Path(a.out_root) / rid
     run_dir.parent.mkdir(parents=True, exist_ok=True)
-    run_dir.mkdir()  # falha se existir: nunca reaproveita a pasta de outro run
+    run_dir.mkdir()  # Fail if another run already owns this directory.
     write_new(run_dir / "config.json", json.dumps({"run_id": rid, "config": asdict(a)}, indent=2))
     write_json_atomic(run_dir / "run.json", {
         "run_id": rid, "created_at": utc_stamp(), "status": "created", "attempts": [],
@@ -46,8 +45,8 @@ def load_config(run_dir) -> TrainArgs:
 
 
 def find_runs(a: TrainArgs) -> list[Path]:
-    """Pastas do mesmo experimento (config idêntica), em ordem de criação."""
-    # out_root é onde o run mora, não o que o define: fica fora da comparação
+    """Return run directories with matching experiment settings in creation order."""
+    # out_root controls storage location and is excluded from the comparison.
     wanted = {k: v for k, v in asdict(a).items() if k != "out_root"}
     found = []
     for d in sorted(Path(a.out_root).glob(f"{glob.escape(run_name(a))}__*")):
@@ -61,9 +60,9 @@ def find_runs(a: TrainArgs) -> list[Path]:
 
 
 def incomplete_runs_message(runs: list[Path]) -> str:
-    """Texto de erro de train.py quando find_runs só acha runs sem final.pt."""
+    """Format the train.py error for matching runs that are all missing final.pt."""
     commands = "\n".join(f"  python scripts/resume.py {d}" for d in runs)
-    return f"erro: já existe run incompleto com esta configuração; para continuá-lo:\n{commands}"
+    return f"error: an incomplete run with this configuration already exists. To resume it:\n{commands}"
 
 
 def is_finished(run_dir) -> bool:
@@ -71,18 +70,18 @@ def is_finished(run_dir) -> bool:
 
 
 def check_resumable(run_dir) -> None:
-    """Recusa só run concluído; sem last.pt o treino recomeça da época 1."""
+    """Reject finished or invalid runs. A run without last.pt restarts at epoch 1."""
     run_dir = Path(run_dir)
     if is_finished(run_dir):
-        raise RuntimeError(f"run já concluído (final.pt existe): {run_dir}")
+        raise RuntimeError(f"Run already finished (final.pt exists): {run_dir}")
     if not (run_dir / "config.json").exists():
-        raise FileNotFoundError(f"não é uma pasta de run (sem config.json): {run_dir}")
+        raise FileNotFoundError(f"Run directory is missing config.json: {run_dir}")
 
 
 def start_attempt(run_dir, start_epoch: int) -> int:
-    """Registra uma nova tentativa em run.json e devolve seu número (1, 2, ...)."""
+    """Record a new attempt in run.json and return its number, starting at 1."""
     if is_finished(run_dir):
-        raise RuntimeError(f"run já concluído (final.pt existe): {run_dir}")
+        raise RuntimeError(f"Run already finished (final.pt exists): {run_dir}")
     path = Path(run_dir) / "run.json"
     run = _read_json(path)
     attempt = len(run["attempts"]) + 1
@@ -103,11 +102,11 @@ def start_attempt(run_dir, start_epoch: int) -> int:
 
 def finish_attempt(run_dir, attempt: int, status: str, error: str | None = None) -> None:
     if status not in ("finished", "failed"):
-        raise ValueError(f"status inválido: {status!r}")
+        raise ValueError(f"Invalid status: {status!r}")
     path = Path(run_dir) / "run.json"
     run = _read_json(path)
     if not 1 <= attempt <= len(run["attempts"]):
-        raise ValueError(f"tentativa inexistente: {attempt}")
+        raise ValueError(f"Unknown attempt: {attempt}")
     entry = run["attempts"][attempt - 1]
     entry.update(finished_at=utc_stamp(), status=status, error=error)
     run["status"] = status
@@ -115,24 +114,24 @@ def finish_attempt(run_dir, attempt: int, status: str, error: str | None = None)
 
 
 def _check_metrics_file(path: Path) -> None:
-    """Recusa acrescentar a um metrics.csv com cabeçalho diferente ou última linha cortada."""
+    """Reject appends to a metrics.csv with an unexpected header or a truncated last line."""
     with open(path, "rb") as f:
         header = f.readline().decode("utf-8").rstrip("\r\n")
         f.seek(-1, os.SEEK_END)
         last_byte = f.read(1)
     if header != ",".join(METRICS_COLUMNS):
-        raise ValueError(f"cabeçalho de {path} difere de METRICS_COLUMNS: {header!r}")
+        raise ValueError(f"Header of {path} does not match METRICS_COLUMNS: {header!r}")
     if last_byte != b"\n":
-        raise ValueError(f"{path} termina sem quebra de linha (escrita interrompida?)")
+        raise ValueError(f"{path} lacks a trailing newline (possibly an interrupted write)")
 
 
 def append_metrics(run_dir, row: dict) -> None:
-    """Acrescenta uma linha a metrics.csv; o cabeçalho entra só na primeira escrita."""
+    """Append a row to metrics.csv, writing the header on the first write only."""
     path = Path(run_dir) / "metrics.csv"
     row = {"timestamp": utc_stamp(), **row}
     unknown = set(row) - set(METRICS_COLUMNS)
     if unknown:
-        raise ValueError(f"colunas desconhecidas em metrics: {sorted(unknown)}")
+        raise ValueError(f"Unknown columns in metrics: {sorted(unknown)}")
     new_file = not path.exists() or path.stat().st_size == 0
     if not new_file:
         _check_metrics_file(path)
@@ -142,11 +141,11 @@ def append_metrics(run_dir, row: dict) -> None:
             writer.writeheader()
         writer.writerow(row)
         f.flush()
-        os.fsync(f.fileno())  # last.pt é fsynced: as métricas não podem ficar atrás dele após uma queda
+        os.fsync(f.fileno())  # Persist metrics so they stay current with last.pt after a crash.
 
 
 def read_metrics(run_dir) -> pd.DataFrame:
-    """Uma linha por época: a da maior tentativa (as anteriores continuam no arquivo)."""
+    """Return the latest attempt's row for each epoch, retaining earlier attempts in the file."""
     path = Path(run_dir) / "metrics.csv"
     if not path.exists():
         return pd.DataFrame(columns=METRICS_COLUMNS)
@@ -156,7 +155,7 @@ def read_metrics(run_dir) -> pd.DataFrame:
 
 
 def save_last(run_dir, state: dict) -> None:
-    """Regrava last.pt por troca atômica: uma queda no meio não corrompe o checkpoint anterior."""
+    """Replace last.pt atomically to protect the previous checkpoint if the write is interrupted."""
     path = Path(run_dir) / "last.pt"
     tmp = path.with_name("last.pt.tmp")
     with open(tmp, "wb") as f:
@@ -167,12 +166,12 @@ def save_last(run_dir, state: dict) -> None:
 
 
 def load_last(run_dir) -> dict:
-    # weights_only=False: o estado inclui arrays do numpy e tuplas do random (arquivo nosso)
+    # This local checkpoint stores NumPy arrays and random module tuples alongside weights.
     return torch.load(Path(run_dir) / "last.pt", map_location="cpu", weights_only=False)
 
 
 def save_final(run_dir, state: dict) -> None:
-    """Escreve final.pt uma única vez; FileExistsError se já existe."""
+    """Write final.pt once, raising FileExistsError if it already exists."""
     buf = io.BytesIO()
     torch.save(state, buf)
     write_new(Path(run_dir) / "final.pt", buf.getvalue())
@@ -180,5 +179,5 @@ def save_final(run_dir, state: dict) -> None:
 
 def run_logger(run_dir) -> logging.Logger:
     run_dir = Path(run_dir)
-    # a chave é o caminho: run_ids iguais em raízes diferentes não compartilham logger
+    # Key by path so matching run IDs under different roots get separate loggers.
     return get_logger(f"run:{run_dir.resolve()}", run_dir / "train.log")

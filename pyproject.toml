@@ -1,7 +1,7 @@
 [project]
 name = "mo433-distillation"
 version = "0.1.0"
-description = "Distilação de um professor I-JEPA em convnets pequenas comparada a VICReg no EuroSAT (MO433)"
+description = "I-JEPA distillation into small convnets compared with VICReg on EuroSAT (MO433)"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -18,7 +18,7 @@ dependencies = [
     "tensorboard"
 ]
 
-# torch/torchvision vem do indice CUDA 13.0 do PyTorch; o resto continua no PyPI
+# torch and torchvision come from the PyTorch CUDA 13.0 index. Other dependencies come from PyPI.
 [tool.uv.sources]
 torch = { index = "pytorch-cu130" }
 torchvision = { index = "pytorch-cu130" }
@@ -32,7 +32,7 @@ explicit = true
 pythonpath = ["src"]
 testpaths = ["tests"]
 markers = [
-    "gpu: exige CUDA",
-    "data: exige EuroSAT em data/",
-    "slow: minutos ou mais",
+    "gpu: requires CUDA",
+    "data: requires EuroSAT in data/",
+    "slow: takes several minutes or longer",
 ]

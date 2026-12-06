@@ -1,7 +1,7 @@
-"""Gera os índices fixos: splits.npz (só se ausente), unlabeled50.npz e rbf_cap10k.npz.
+"""Generate fixed indices: splits.npz if absent, unlabeled50.npz, and rbf_cap10k.npz.
 
-Nunca sobrescreve: se unlabeled50.npz ou rbf_cap10k.npz já existe no destino,
-não escreve nada e sai com código 3.
+If either unlabeled50.npz or rbf_cap10k.npz already exists, leave all outputs
+intact and exit with code 3.
 """
 import argparse
 import io
@@ -25,8 +25,8 @@ def main():
         subsets = {"unlabeled50.npz": UNLABELED50_SIZE, "rbf_cap10k.npz": RBF_CAP}
         existing = [args.out_dir / name for name in subsets if (args.out_dir / name).exists()]
         if existing:
-            print(f"já existe, nada feito: {', '.join(map(str, existing))}")
-            print("para regenerar, mova os existentes antes (os dois subconjuntos devem sair juntos):")
+            print(f"already exists; nothing done: {', '.join(map(str, existing))}")
+            print("move existing files before regenerating both subsets together:")
             print(f"  python -c \"from provenance import supersede; {'; '.join(f'supersede({str(p)!r})' for p in existing)}\"")
             raise SystemExit(3)
 

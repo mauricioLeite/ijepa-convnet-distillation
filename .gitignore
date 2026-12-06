@@ -8,23 +8,23 @@ __pycache__/
 .cache/
 .env
 
-# Artefatos pesados e regeneráveis
+# Large, reproducible artifacts
 features/
 artifacts/inits/*.pt
 *.pt
 _superseded/
 
-# Saídas locais
+# Local output
 .pytest_cache/
 *.log
 nohup.out
 
-# Raiz local antiga de reprodução (fora do fluxo documentado)
+# Legacy local reproduction directory outside the documented workflow
 repro/
 
-# Saídas de execução (geradas pelos scripts; não versionar)
+# Script-generated outputs
 results/*
-# Exceções: saídas finais usadas no relatório
+# Final outputs used in the report
 !results/tables/
 results/tables/*
 !results/tables/20261122T200321Z/

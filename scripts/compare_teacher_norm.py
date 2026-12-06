@@ -1,8 +1,8 @@
-"""Compara as duas normalizações de entrada do professor (imagenet e half) por diagnósticos.
+"""Compare the teacher's two input normalizations (imagenet and half) using diagnostics.
 
-Extrai (ou valida, se já em cache) as features do professor em train e val para cada
-normalização e imprime uma tabela markdown com k-NN em val, desvio por dimensão, NMI e ARI.
-Não escreve em docs/: a decisão está no README (seção "Estado atual", P1) e a tabela é só para conferência.
+Extract or validate cached teacher features on train and val for each normalization.
+Print a Markdown table with validation k-NN, per-dimension standard deviation, NMI, and ARI.
+This table is for verification. The decision is recorded under Current status (P1) in the README.
 """
 import argparse
 import sys
@@ -18,7 +18,7 @@ COLUMNS = ("knn", "dim_std", "nmi", "ari")
 
 
 def diagnose_norm(norm, num_workers):
-    """Extrai/valida as features do professor com `norm`; devolve (status de extract_splits, diagnósticos treino -> val)."""
+    """Extract or validate teacher features for norm and return extraction status and train-to-val diagnostics."""
     status = extract_splits("teacher", ["train", "val"], teacher_norm=norm, num_workers=num_workers)
     enc_id = encoder_id("teacher", teacher_norm=norm)
     expected = expected_identity("teacher", teacher_norm=norm)
@@ -32,7 +32,7 @@ def main():
     parser.add_argument("--num-workers", type=int, default=NUM_WORKERS)
     args = parser.parse_args()
     if args.num_workers < 0:
-        parser.error("--num-workers não pode ser negativo")
+        parser.error("--num-workers must be nonnegative")
 
     with tracked("compare_teacher_norm", sys.argv[1:]) as rec:
         rows = {}
@@ -41,10 +41,10 @@ def main():
             try:
                 status, rows[norm] = diagnose_norm(norm, args.num_workers)
             except ValueError as exc:
-                if out.is_dir():  # cache existente que não confere com os arquivos atuais
-                    print(f"se o cache em {out} está desatualizado, mova-o antes de extrair de novo:")
+                if out.is_dir():  # Offer a recovery hint if a cache directory exists.
+                    print(f"if the cache at {out} is stale, move it before extracting again:")
                     print(f"  python -c \"from provenance import supersede; supersede({str(out)!r})\"")
-                raise SystemExit(f"erro: {exc}")  # código 1; `tracked` guarda a causa no log
+                raise SystemExit(f"error: {exc}")  # Exit 1; tracked records the cause.
             for split, state in status.items():
                 if state == "written":
                     rec["outputs"] += [str(out / f"{split}.npz"), str(out / f"{split}.json")]

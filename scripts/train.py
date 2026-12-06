@@ -1,7 +1,7 @@
-"""Treina um estudante (VICReg ou distilação) e grava o run em <out-root>/<run_id>/.
+"""Train a student with VICReg or distillation and save the run under <out-root>/<run_id>/.
 
-Nunca sobrescreve: se já existe um run concluído com a mesma configuração, não faz nada e sai
-com código 3; se existe um incompleto, sai com código 1 e indica o comando de retomada.
+If a completed run has the same configuration, exit with code 3. If matching
+runs are incomplete, exit with code 1 and show the resume command.
 """
 import argparse
 import sys
@@ -38,7 +38,7 @@ def main():
         existing = find_runs(a)
         finished = [d for d in existing if is_finished(d)]
         if finished:
-            print(f"já concluído: {finished[0].name}")
+            print(f"already completed: {finished[0].name}")
             raise SystemExit(3)
         if existing:
             raise SystemExit(incomplete_runs_message(existing))

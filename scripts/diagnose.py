@@ -1,7 +1,7 @@
-"""Diagnósticos de representação de um encoder (k-NN, desvio por dimensão, NMI, ARI).
+"""Run representation diagnostics for one encoder (k-NN, per-dimension standard deviation, NMI, ARI).
 
-Ajusta no treino e avalia em `--split`. Nunca sobrescreve: se o CSV já existe,
-não faz nada e sai com código 3.
+Fit on the training split and evaluate on --split. If the output CSV already
+exists, leave it intact and exit with code 3.
 """
 import argparse
 import json
@@ -24,8 +24,8 @@ def main():
     with tracked("diagnose", sys.argv[1:]) as rec:
         out = probes_path(args.encoder_id, args.split, "_diagnostics")
         if out.exists():
-            print(f"já existe, nada feito: {out}")
-            print("para regenerar, mova antes:")
+            print(f"already exists; nothing done: {out}")
+            print("move the existing file before regenerating:")
             print(f"  python -c \"from provenance import supersede; supersede({str(out)!r})\"")
             raise SystemExit(3)
         x_fit, y_fit, _ = load_features(args.encoder_id, "train")

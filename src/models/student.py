@@ -14,7 +14,7 @@ def conv3x3(cin: int, cout: int, stride: int) -> nn.Conv2d:
 
 
 class ResidualBlock(nn.Module):
-    """Bloco residual básico: conv3x3 -> BN -> GELU -> conv3x3 -> BN, soma com o atalho e GELU."""
+    """Apply conv3x3, BN, GELU, conv3x3, and BN, then add the shortcut and apply GELU."""
 
     def __init__(self, cin: int, cout: int, stride: int):
         super().__init__()
@@ -38,7 +38,7 @@ class ResidualBlock(nn.Module):
 
 
 class StudentBackbone(nn.Module):
-    """Estudante convolucional: stem, 4 estágios de 1 bloco residual, GAP. Sem classificador."""
+    """Convolutional student backbone with a stem, four single-block residual stages, and global average pooling."""
 
     def __init__(self, widths: tuple[int, int, int, int], strides=(1, 2, 2, 2)):
         super().__init__()

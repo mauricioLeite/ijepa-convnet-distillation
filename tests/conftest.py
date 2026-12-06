@@ -16,7 +16,7 @@ STD = torch.tensor(IMAGENET_STD).view(1, 3, 1, 1)
 
 @pytest.fixture
 def tiny_images():
-    """8 imagens 96x96 aleatorias (seed 0), normalizadas com media/desvio do ImageNet."""
+    """Eight random 96x96 images (seed 0) normalized with ImageNet statistics."""
     g = torch.Generator().manual_seed(0)
     x = torch.rand(8, 3, 96, 96, generator=g)
     return (x - MEAN) / STD
@@ -24,7 +24,7 @@ def tiny_images():
 
 @pytest.fixture
 def tiny_labels():
-    """Rotulos int64 [8] com valores 0..3 repetidos."""
+    """Eight int64 labels with values 0 through 3 repeated."""
     return torch.arange(8) % 4
 
 
@@ -35,13 +35,13 @@ def device():
 
 def pytest_runtest_setup(item):
     if item.get_closest_marker("gpu") and not torch.cuda.is_available():
-        pytest.skip("exige CUDA")
+        pytest.skip("Requires CUDA")
 
 
 @pytest.fixture
 def run_script(tmp_path_factory):
-    """Roda `scripts/<name>.py` por subprocesso, com results/ e features/ em uma pasta temporária própria."""
-    out = tmp_path_factory.mktemp("saidas")
+    """Run `scripts/<name>.py` in a subprocess with isolated temporary results/ and features/ directories."""
+    out = tmp_path_factory.mktemp("outputs")
     env = {**os.environ, "PYTHONPATH": str(ROOT / "src"),
            "MO433_RESULTS_DIR": str(out / "results"), "MO433_FEATURES_DIR": str(out / "features")}
 

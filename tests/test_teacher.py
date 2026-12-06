@@ -18,7 +18,7 @@ def test_frozen_eval_survives_parent_train():
 
 def test_invalid_norm_fails_before_loading(monkeypatch):
     def fail(*args, **kwargs):
-        pytest.fail("carregou o modelo")
+        pytest.fail("The model was loaded despite invalid normalization")
     monkeypatch.setattr(teacher_module.IJepaModel, "from_pretrained", fail)
     with pytest.raises(ValueError):
         IJepaTeacher(norm="foo")

@@ -14,7 +14,7 @@ N_TRAIN = 18360
 
 def make_train_val_test_split(n_samples, targets, test_size: float = 0.2, val_size: float = 0.15,
                               seed: int = 42) -> dict:
-    """Índices ABSOLUTOS. O teste é cortado primeiro; a validação sai do treino (val_size é fração do treino)."""
+    """Return absolute indices. Hold out the test set first, then take `val_size` of the remainder for validation."""
     train_idx, test_idx = train_test_split(
         np.arange(n_samples), test_size=test_size, stratify=targets, random_state=seed)
     train_idx, val_idx = train_test_split(
@@ -23,13 +23,13 @@ def make_train_val_test_split(n_samples, targets, test_size: float = 0.2, val_si
 
 
 def make_stratified_subset(y_train: np.ndarray, n: int, seed: int) -> np.ndarray:
-    """n índices RELATIVOS ao treino, estratificados por classe, ordenados."""
+    """Return `n` sorted indices relative to the training split, stratified by class."""
     idx, _ = train_test_split(np.arange(len(y_train)), train_size=n, stratify=y_train, random_state=seed)
     return np.sort(idx)
 
 
 def make_label_subsets(y_train: np.ndarray, fracs=FRACS, n_draws=N_DRAWS) -> dict:
-    """Índices RELATIVOS ao split de treino (0 .. len(y_train)-1)."""
+    """Return indices relative to the training split (0 through len(y_train) - 1)."""
     subsets = {}
     for frac in fracs:
         for draw in range(n_draws):
@@ -44,14 +44,14 @@ def make_label_subsets(y_train: np.ndarray, fracs=FRACS, n_draws=N_DRAWS) -> dic
 
 
 def build_splits(root="data", out="artifacts/splits.npz"):
-    """Nunca sobrescreve: FileExistsError se `out` existe (conferido antes de ler o EuroSAT)."""
+    """Raise FileExistsError if `out` exists, before loading EuroSAT."""
     out = Path(out)
     if out.exists():
-        raise FileExistsError(f"{out} já existe; mova-o antes com provenance.supersede.")
+        raise FileExistsError(f"{out} already exists. Move it first with provenance.supersede.")
 
     targets = np.asarray(EuroSAT(root=root, download=True).targets)
     splits = make_train_val_test_split(len(targets), targets)
-    y_train = targets[splits["train"]]          # treino já sem a validação, na mesma ordem dos índices
+    y_train = targets[splits["train"]]  # Training labels in index order, with validation held out.
     subsets = make_label_subsets(y_train)
 
     buf = io.BytesIO()
@@ -61,12 +61,12 @@ def build_splits(root="data", out="artifacts/splits.npz"):
 
 def load_splits(path="artifacts/splits.npz"):
     """
-    Carrega os splits do dataset.
+    Load the dataset splits.
 
-    Retorna:
-        splits: dict com chaves "train", "val" e "test", com os índices absolutos (no EuroSAT) de cada split.
-        subsets: dict com chaves do tipo "frac{frac:.2f}_draw{draw}", cada uma contendo os índices correspondentes ao subset de treino
-                 para a fração e draw especificados. Os índices são relativos ao split de treino (0 .. len(y_train)-1).
+    Returns:
+        splits: Dictionary with absolute EuroSAT indices for the "train", "val", and "test" splits.
+        subsets: Dictionary keyed by "frac{frac:.2f}_draw{draw}". Each value contains the subset indices for
+                 that fraction and draw, relative to the training split (0 through len(y_train) - 1).
     """
     data = np.load(path)
     splits = {k: data[k] for k in ("train", "val", "test")}
@@ -75,20 +75,20 @@ def load_splits(path="artifacts/splits.npz"):
 
 
 def labeled_subset(frac: float, draw: int) -> np.ndarray:
-    """Índices RELATIVOS ao treino do sorteio rotulado (frac, draw)."""
+    """Return training-relative indices for the labeled subset drawn at (`frac`, `draw`)."""
     _, subsets = load_splits()
     return subsets[f"frac{frac:.2f}_draw{draw}"]
 
 
 def unlabeled_indices(frac: float) -> np.ndarray:
-    """Índices RELATIVOS ao treino usados sem rótulos: 1.0 = todos, 0.5 = artifacts/unlabeled50.npz."""
+    """Return training-relative indices to use without labels (1.0 for all, 0.5 for artifacts/unlabeled50.npz)."""
     if frac == 1.0:
         return np.arange(N_TRAIN)
     if frac == 0.5:
         return np.load(UNLABELED50_PATH)["train_rel"]
-    raise ValueError(f"unlabeled_frac deve ser 0.5 ou 1.0, recebido {frac}")
+    raise ValueError(f"unlabeled_frac must be 0.5 or 1.0, got {frac}")
 
 
 def rbf_cap_indices() -> np.ndarray:
-    """Índices RELATIVOS ao treino do teto de 10.000 amostras do SVM RBF."""
+    """Return training-relative indices for the 10,000-sample cap on the RBF SVM."""
     return np.load(RBF_CAP_PATH)["train_rel"]

@@ -24,8 +24,11 @@ def test_loss_float32_under_cpu_autocast(tiny_images):
 
 
 def test_loss_value_matches_fp32_loss_under_autocast():
-    """Pega o bug real: `L(z0.float(), z1.float())` sob autocast também devolve float32, mas o einsum da
-    covariância roda em bf16 e o valor muda. Aqui a loss sob autocast tem de ser idêntica à loss fora dele."""
+    """Check that the autocast loss matches the full float32 loss exactly.
+
+    Under autocast, `L(z0.float(), z1.float())` returns float32 even when its bf16
+    covariance einsum has changed the loss value.
+    """
     g = torch.Generator().manual_seed(0)
     z0, z1 = torch.randn(64, 2048, generator=g), torch.randn(64, 2048, generator=g)
     ident = torch.nn.Identity()
@@ -45,7 +48,7 @@ def test_loss_float32_under_autocast(device, tiny_images):
 
 
 def test_build_uses_saved_init_seeded_projector_and_two_view_loader(monkeypatch):
-    """build não toca o disco aqui: init e loader são substituídos e as chamadas conferidas."""
+    """Replace the initialization and loader functions to verify their calls without disk access."""
     a = TrainArgs(method="vicreg", size="small", seed=3, unlabeled_frac=0.5, batch_size=32, num_workers=2)
     calls = {}
 
@@ -66,7 +69,7 @@ def test_build_uses_saved_init_seeded_projector_and_two_view_loader(monkeypatch)
     assert loader == "loader" and fn is compute_loss
     assert backbone.num_features == 256
 
-    # projetor semeado imediatamente antes de ser criado: igual ao criado direto com a mesma seed
+    # Seeding immediately before construction must give the same projector as a direct call with that seed.
     torch.manual_seed(a.seed)
     expected = vicreg_projector(backbone.num_features)
     for p, q in zip(projector.state_dict().values(), expected.state_dict().values()):

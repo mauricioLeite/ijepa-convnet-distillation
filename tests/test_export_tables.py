@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 KINDS = ("random", "vicreg", "distill")
 
 
-# ----------------------------------------------------------------------------- dados sintéticos
+# ----------------------------------------------------------------------------- synthetic inputs
 
 def _write_csv(path, rows):
     with open(path, "w", newline="", encoding="utf-8") as fh:
@@ -30,7 +30,7 @@ def _seeds(size):
 
 
 def _write_run(runs, run_id, method, size, seed, unl, lr, epochs_s, attempts, knn_last, tag=None, epochs=2):
-    """attempts: [(started_at, finished_at|None, primeira época)]; uma época por minuto a partir do início."""
+    """attempts holds (started_at, finished_at or None, first epoch); one epoch per minute from the start."""
     d = runs / run_id
     d.mkdir(parents=True)
     cfg = dict(method=method, size=size, seed=seed, unlabeled_frac=unl, lr=lr, epochs=epochs, tag=tag)
@@ -41,7 +41,7 @@ def _write_run(runs, run_id, method, size, seed, unl, lr, epochs_s, attempts, kn
     for i, (start, _, first) in enumerate(attempts):
         last = attempts[i + 1][2] - 1 if i + 1 < len(attempts) else epochs
         for ep in range(first, last + 1):
-            ts = start[:-3] + f"{int(start[-3:-1]) + ep - first + 1:02d}Z"  # +1 s por época
+            ts = start[:-3] + f"{int(start[-3:-1]) + ep - first + 1:02d}Z"  # One additional second per epoch.
             rows.append(dict(attempt=i + 1, timestamp=ts, epoch=ep, step=10 * ep, loss=0.1, lr=lr,
                              time_s=epochs_s / epochs, knn_val=knn_last if ep == epochs else ""))
     _write_csv(d / "metrics.csv", rows)
@@ -50,7 +50,7 @@ def _write_run(runs, run_id, method, size, seed, unl, lr, epochs_s, attempts, kn
 
 @pytest.fixture
 def inputs(tmp_path):
-    """CSVs de aggregate, benchmark, manifesto e runs mínimos com todas as chaves que as tabelas usam."""
+    """Build minimal aggregation CSVs, benchmark, manifest, and runs with all fields used by the tables."""
     tables, runs = tmp_path / "tables", tmp_path / "runs"
     tables.mkdir()
     encs = [("random", s, "", sd) for s in ("small", "large") for sd in _seeds(s)]
@@ -94,7 +94,7 @@ def inputs(tmp_path):
     bench_path = tmp_path / "bench.json"
     bench_path.write_text(json.dumps(bench))
 
-    # Campanha: 1 seed por célula; C 4 x 903.6 s = 1.004 h de épocas; B 60 s por run.
+    # Campaign: one seed per cell, 4 x 903.6 s = 1.004 h of epochs for C, and 60 s per B run.
     camp = []
     for k in ("vicreg", "distill"):
         for s in ("small", "large"):
@@ -107,7 +107,7 @@ def inputs(tmp_path):
     camp.append(dict(encoder_id="teacher", kind="teacher", size="", seed="", unlabeled_frac=""))
     campaign = tmp_path / "campaign.csv"
     _write_csv(campaign, camp)
-    # Grade: média de B e C maior em 1e-3 (0.85) que em 2e-3 (0.84).
+    # The mean of B and C is higher at 1e-3 (0.85) than at 2e-3 (0.84).
     for k, lr, knn in (("vicreg", 1e-3, 0.80), ("vicreg", 2e-3, 0.82), ("distill", 1e-3, 0.90),
                        ("distill", 2e-3, 0.86)):
         _write_run(runs, f"{k}_grid_{lr:g}", k, "small", 0, 1.0, lr, 1807.2 if k == "distill" else 60.0,
@@ -134,7 +134,7 @@ def test_run_cost_counts_interrupted_attempt_until_its_last_epoch(tmp_path):
                    [("20260101T000000Z", None, 1), ("20260101T000100Z", "20260101T000130Z", 3)],
                    knn_last=0.9, epochs=4)
     cost = lt.run_cost(d)
-    # tentativa 1: épocas 1-2 gravadas às 00:00:01 e 00:00:02 -> 2 s; tentativa 2: 30 s
+    # Attempt 1 saved epochs 1–2 at 00:00:01 and 00:00:02 (2 s). Attempt 2 took 30 s.
     assert cost["wall_s"] == 32.0 and cost["interrupted"] == [(1, 2, 2.0)]
     assert cost["epochs_s"] == pytest.approx(40.0)
 
@@ -143,8 +143,8 @@ def test_run_cost_rejects_unfinished_or_incomplete_runs(tmp_path):
     d = _write_run(tmp_path, "r", "vicreg", "small", 0, 1.0, 2e-3, 10.0,
                    [("20260101T000000Z", "20260101T000010Z", 1)], knn_last=0.9)
     rows = list(csv.DictReader(open(d / "metrics.csv")))
-    _write_csv(d / "metrics.csv", rows[:1] * 2)  # época 1 duas vezes, sem a 2
-    with pytest.raises(ValueError, match="épocas"):
+    _write_csv(d / "metrics.csv", rows[:1] * 2)  # Write epoch 1 twice and omit epoch 2.
+    with pytest.raises(ValueError, match="epochs"):
         lt.run_cost(d)
     info = json.loads((d / "run.json").read_text())
     info["status"] = "running"
@@ -161,11 +161,11 @@ def test_load_runs_checks_manifest_against_config_and_skips_other_tags(inputs):
     rows = list(csv.DictReader(open(campaign)))
     rows[0]["size"] = "large" if rows[0]["size"] == "small" else "small"
     _write_csv(campaign, rows)
-    with pytest.raises(ValueError, match="manifesto"):
+    with pytest.raises(ValueError, match="manifest"):
         lt.load_runs(campaign, runs)
 
 
-# ----------------------------------------------------------------------------- tabelas
+# ----------------------------------------------------------------------------- tables
 
 def test_build_writes_every_table_with_origin_header(inputs):
     texts, notes = _build(*inputs)
@@ -179,7 +179,7 @@ def test_build_writes_every_table_with_origin_header(inputs):
 def test_traincost_total_is_sum_of_displayed_rows(inputs):
     texts, notes = _build(*inputs)
     body = _body(texts["traincost"])
-    # C: épocas 1.004 h + 1.004 h -> linhas 1.00 e 1.00, total exibido 2.00 (exato 2.008, em numbers.txt)
+    # C has two 1.004 h components, displayed as 1.00 each with a displayed total of 2.00 (2.008 in numbers.txt).
     assert body[:3] == [r"C: u50 and u100 runs & 4 & 1.01 & 1.00 \\", r"C: 20-epoch learning-rate grid & 2 & 1.01 & 1.00 \\",
                         r"C: total & 6 & 2.02 & 2.00 \\"]
     assert body[3] == r"\addlinespace[2pt]" and body[6].startswith(r"B: total & 6 & ")
@@ -195,7 +195,7 @@ def test_lrgrid_bolds_best_mean_and_reads_last_epoch(inputs):
 def test_lrgrid_rejects_incomplete_grid(inputs):
     tables, bench, campaign, runs = inputs
     (runs / "distill_grid_0.002" / "config.json").unlink()
-    with pytest.raises(ValueError, match="grade"):
+    with pytest.raises(ValueError, match="learning-rate grid"):
         _build(tables, bench, campaign, runs)
 
 
@@ -215,7 +215,7 @@ def test_script_writes_stamped_folder(inputs, run_script):
     out = Path(r.stdout.strip())
     assert out.parent == run_script.results_dir / "latex"
     assert sorted(p.name for p in out.iterdir()) == sorted([f"{n}.tex" for n in lt.TABLE_NAMES] + ["numbers.txt"])
-    rec = json.loads((run_script.results_dir / "execucoes.jsonl").read_text().splitlines()[-1])
+    rec = json.loads((run_script.results_dir / "executions.jsonl").read_text().splitlines()[-1])
     assert rec["command"] == "export_tables" and rec["status"] == "ok" and len(rec["outputs"]) == len(lt.TABLE_NAMES) + 1
 
 
@@ -229,17 +229,17 @@ def test_script_fails_without_writing_on_missing_input(inputs, run_script):
 
 def test_script_error_names_missing_file(inputs, run_script, tmp_path):
     tables, bench, campaign, runs = inputs
-    missing = tmp_path / "nao_existe.json"
+    missing = tmp_path / "missing.json"
     r = run_script("export_tables", "--tables", tables, "--benchmark", missing, "--campaign", campaign, "--runs", runs)
     assert r.returncode == 1 and str(missing) in r.stderr
     assert "FileNotFoundError(" not in r.stderr
     assert not (run_script.results_dir / "latex").exists()
 
 
-# ----------------------------------------------------------------------------- dados da campanha
+# ----------------------------------------------------------------------------- campaign inputs
 
-# Entradas das tabelas do relatório (plano 09): saídas da campanha original. Só os CSVs
-# estão no Git; benchmark, manifesto e runs ficam na cópia local que rodou a campanha.
+# The report tables use the original campaign outputs from plan 09. The CSVs
+# are tracked, and the benchmark, manifest, and runs are in the campaign's local checkout.
 REF_TABLES = ROOT / "results" / "tables" / "20261122T200321Z"
 REF_BENCH = ROOT / "results" / "benchmark" / "inference_20261101T183518Z.json"
 REF_CAMPAIGN = ROOT / "artifacts" / "campaign.csv"
@@ -248,7 +248,7 @@ REF_RUNS = ROOT / "results" / "runs"
 
 @pytest.mark.skipif(not (REF_TABLES.is_dir() and REF_BENCH.is_file() and REF_CAMPAIGN.is_file()
                          and REF_RUNS.is_dir()),
-                    reason="exige os CSVs, o benchmark, o manifesto e os runs da campanha original (fora do Git)")
+                    reason="requires the CSVs, benchmark, manifest, and runs from the original campaign")
 def test_versioned_inputs_reproduce_report_cost_tables():
     texts, notes = _build(REF_TABLES, REF_BENCH, REF_CAMPAIGN, REF_RUNS)
     assert _body(texts["lrgrid"]) == [

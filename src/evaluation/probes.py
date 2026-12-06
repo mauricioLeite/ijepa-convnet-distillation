@@ -1,8 +1,8 @@
-"""Probes sobre features congeladas: k-NN cosseno, LinearSVC e SVC RBF.
+"""Probe frozen features with cosine k-NN, LinearSVC, and an RBF SVC.
 
-Todo probe recebe features cruas; `l2_normalize` e o scaler (ajustado só no
-conjunto de ajuste, dentro do pipeline) vêm de `evaluation.preprocessing`.
-C e gamma são escolhidos uma única vez (`select_svm_params`) e congelados.
+Each probe receives raw features. evaluation.preprocessing provides L2
+normalization and a pipeline scaler fit on the fitting set. Choose C and gamma
+once with select_svm_params and keep them fixed.
 """
 import json
 
@@ -24,7 +24,7 @@ PROBES_ROOT = RESULTS_DIR / "probes"
 
 
 def knn_k(y_fit) -> int:
-    """k = min(KNN_MAX_K, menor contagem por classe no conjunto de ajuste)."""
+    """Return the smaller of KNN_MAX_K and the minimum fitting-set class count."""
     return int(min(KNN_MAX_K, np.bincount(y_fit).min()))
 
 
@@ -33,8 +33,8 @@ def make_knn(k):
 
 
 def make_linear_svm(C):
-    # dual=False: o padrão "auto" escolhe o dual quando n < d (1% dos rótulos: 183 < 256), e o dual
-    # não converge em 10.000 iterações com C >= 1; o primal resolve o mesmo problema e converge.
+    # The default dual="auto" selects the dual when n < d (183 < 256 with 1% of labels).
+    # For C >= 1 it fails to converge in 10,000 iterations. The primal solves the same problem and converges.
     return scaled(LinearSVC(C=C, dual=False, max_iter=10_000))
 
 
@@ -43,7 +43,7 @@ def make_rbf_svm(C, gamma):
 
 
 def fit_and_score(pipe, x_fit, y_fit, x_query, y_query) -> float:
-    """L2 nos dois conjuntos, ajusta `pipe` em `x_fit` e devolve a acurácia top-1 em `x_query`."""
+    """L2-normalize both sets, fit pipe on x_fit, and return top-1 accuracy on x_query."""
     pipe.fit(l2_normalize(x_fit), y_fit)
     return float(accuracy_score(y_query, pipe.predict(l2_normalize(x_query))))
 
@@ -53,7 +53,7 @@ def knn_accuracy(x_fit, y_fit, x_query, y_query) -> float:
 
 
 def select_svm_params(x_fit, y_fit, rbf_subset: np.ndarray | None = None) -> dict:
-    """Escolhe C (linear) e C, gamma (RBF) por CV; `rbf_subset` restringe só a grade RBF."""
+    """Select C for linear SVM and C and gamma for RBF SVM by CV. rbf_subset limits only the RBF grid."""
     cv = StratifiedKFold(CV_FOLDS, shuffle=True, random_state=0)
     y_fit = np.asarray(y_fit)
     xl = l2_normalize(x_fit)
@@ -68,18 +68,18 @@ def select_svm_params(x_fit, y_fit, rbf_subset: np.ndarray | None = None) -> dic
 
 
 def svm_reference(campaign: pd.DataFrame) -> str:
-    """`encoder_id` da única linha de `campaign` que casa com SVM_REFERENCE."""
+    """Return encoder_id for the single campaign row matching SVM_REFERENCE."""
     mask = np.ones(len(campaign), dtype=bool)
     for key, value in SVM_REFERENCE.items():
         mask &= (campaign[key] == value).to_numpy()
     if mask.sum() != 1:
-        raise ValueError(f"esperada 1 linha casando {SVM_REFERENCE}, achei {int(mask.sum())}")
+        raise ValueError(f"expected one row matching {SVM_REFERENCE}, found {int(mask.sum())}")
     return str(campaign.loc[mask, "encoder_id"].iloc[0])
 
 
 def run_probes(encoder_id, query_split, svm_params, label_fracs=FRACS,
                draws=tuple(range(N_DRAWS)), probes=PROBES) -> pd.DataFrame:
-    """Uma linha por (label_frac, draw, probe); ajusta em `train`, avalia em `query_split`."""
+    """Return one row per (label_frac, draw, probe). Fit on train and score on query_split."""
     x_train, y_train, _ = F.load_features(encoder_id, "train")
     x_query, y_query, _ = F.load_features(encoder_id, query_split)
     meta = json.loads((F.features_dir(encoder_id) / "train.json").read_text(encoding="utf-8"))
@@ -101,7 +101,7 @@ def run_probes(encoder_id, query_split, svm_params, label_fracs=FRACS,
                     pipe = make_rbf_svm(svm_params["rbf_C"], svm_params["rbf_gamma"])
                     acc = fit_and_score(pipe, x_fit, y_fit, x_query, y_query)
                 else:
-                    raise ValueError(f"probe desconhecido: {probe!r}")
+                    raise ValueError(f"unknown probe: {probe!r}")
                 rows.append(dict(encoder_id=encoder_id, kind=meta["kind"], size=meta["size"],
                                  seed=meta["seed"], unlabeled_frac=meta["unlabeled_frac"],
                                  label_frac=frac, draw=draw, probe=probe, split=query_split,
@@ -112,10 +112,10 @@ def run_probes(encoder_id, query_split, svm_params, label_fracs=FRACS,
 
 
 def probes_path(encoder_id, split, suffix: str = ""):
-    """Destino de um CSV de probes/diagnósticos: `PROBES_ROOT/<encoder_id>_<split><suffix>.csv`."""
+    """Return the probe or diagnostics CSV path: PROBES_ROOT/<encoder_id>_<split><suffix>.csv."""
     return PROBES_ROOT / f"{encoder_id}_{split}{suffix}.csv"
 
 
 def save_probes(df: pd.DataFrame, encoder_id, split, suffix: str = ""):
-    """Grava o CSV de `probes_path`; nunca sobrescreve."""
+    """Write a new CSV at probes_path."""
     return write_new(probes_path(encoder_id, split, suffix), df.to_csv(index=False))

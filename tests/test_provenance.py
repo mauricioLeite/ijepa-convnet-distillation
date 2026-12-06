@@ -4,10 +4,10 @@ import provenance as V
 
 def test_write_new_refuses_existing(tmp_path):
     p = tmp_path / "a" / "x.txt"
-    V.write_new(p, "um")
+    V.write_new(p, "one")
     with pytest.raises(FileExistsError):
-        V.write_new(p, "dois")
-    assert p.read_text() == "um" and [f.name for f in p.parent.iterdir()] == ["x.txt"]
+        V.write_new(p, "two")
+    assert p.read_text() == "one" and [f.name for f in p.parent.iterdir()] == ["x.txt"]
 
 def test_write_json_atomic_replaces(tmp_path):
     p = tmp_path / "run.json"
@@ -20,24 +20,24 @@ def test_supersede_moves_and_keeps_content(tmp_path):
     assert not d.exists() and new.parent == tmp_path / "_superseded" and (new / "val.npz").read_bytes() == b"x"
 
 def test_tracked_logs_ok_and_failed(tmp_path, monkeypatch):
-    monkeypatch.setattr(V, "EXECUTIONS_LOG", tmp_path / "execucoes.jsonl")
+    monkeypatch.setattr(V, "EXECUTIONS_LOG", tmp_path / "executions.jsonl")
     with V.tracked("t", ["--a"]) as rec:
         rec["outputs"].append("out.txt")
     with pytest.raises(RuntimeError):
         with V.tracked("t", []):
             raise RuntimeError("boom")
-    lines = [json.loads(l) for l in (tmp_path / "execucoes.jsonl").read_text().splitlines()]
+    lines = [json.loads(l) for l in (tmp_path / "executions.jsonl").read_text().splitlines()]
     assert [l["status"] for l in lines] == ["ok", "failed"] and lines[0]["outputs"] == ["out.txt"] and "boom" in lines[1]["error"]
     assert {"command", "argv", "started_at", "finished_at", "git"} <= set(lines[0])
 
 def test_tracked_records_skipped_on_exit_3(tmp_path, monkeypatch):
-    monkeypatch.setattr(V, "EXECUTIONS_LOG", tmp_path / "execucoes.jsonl")
+    monkeypatch.setattr(V, "EXECUTIONS_LOG", tmp_path / "executions.jsonl")
     for code in (3, 0, 2):
         with pytest.raises(SystemExit) as e:
             with V.tracked("t", []):
                 raise SystemExit(code)
         assert e.value.code == code
-    lines = [json.loads(l) for l in (tmp_path / "execucoes.jsonl").read_text().splitlines()]
+    lines = [json.loads(l) for l in (tmp_path / "executions.jsonl").read_text().splitlines()]
     assert [l["status"] for l in lines] == ["skipped", "ok", "failed"] and lines[0]["error"] is None
 
 def test_stamp_hash_and_git_never_fail(tmp_path, monkeypatch):
@@ -54,19 +54,19 @@ def _roots(**extra):
     return subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True).stdout.split()
 
 def test_output_roots_from_env(tmp_path):
-    assert _roots() == ["results", "features", str(Path("results") / "execucoes.jsonl")]
+    assert _roots() == ["results", "features", str(Path("results") / "executions.jsonl")]
     r, f = tmp_path / "r", tmp_path / "f"
-    assert _roots(MO433_RESULTS_DIR=str(r), MO433_FEATURES_DIR=str(f)) == [str(r), str(f), str(r / "execucoes.jsonl")]
+    assert _roots(MO433_RESULTS_DIR=str(r), MO433_FEATURES_DIR=str(f)) == [str(r), str(f), str(r / "executions.jsonl")]
 
 def test_logger_appends_to_file(tmp_path):
-    log = V.get_logger("teste", tmp_path / "train.log")
-    log.info("primeira"); log.info("segunda")
+    log = V.get_logger("test", tmp_path / "train.log")
+    log.info("first"); log.info("second")
     for h in log.handlers: h.flush()
     text = (tmp_path / "train.log").read_text()
-    assert "primeira" in text and "segunda" in text and log.level <= logging.INFO
+    assert "first" in text and "second" in text and log.level <= logging.INFO
 
 def test_logger_does_not_propagate():
-    assert V.get_logger("teste-propagate").propagate is False
+    assert V.get_logger("test-propagate").propagate is False
 
 
 def test_git_dirty_only_counts_code_paths(tmp_path, monkeypatch):
@@ -78,7 +78,7 @@ def test_git_dirty_only_counts_code_paths(tmp_path, monkeypatch):
     git("init", "-q"); (tmp_path / "src").mkdir(); (tmp_path / "src" / "a.py").write_text("x = 1\n")
     git("add", "."); git("commit", "-qm", "init")
     assert V.git_state()["dirty"] is False
-    (tmp_path / "docs").mkdir(); (tmp_path / "docs" / "nota.md").write_text("edição durante a campanha\n")
-    assert V.git_state()["dirty"] is False  # docs/ não marca o run como sujo
+    (tmp_path / "docs").mkdir(); (tmp_path / "docs" / "note.md").write_text("edit during the campaign\n")
+    assert V.git_state()["dirty"] is False  # Editing docs/ leaves the run clean.
     (tmp_path / "src" / "a.py").write_text("x = 2\n")
     assert V.git_state()["dirty"] is True

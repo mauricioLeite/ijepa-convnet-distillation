@@ -9,9 +9,7 @@ from typing import Literal
 SPLITS = Literal['train', 'val', 'test']
 
 class Unlabeled(Dataset):
-    """
-    Classe para criar um conjunto de dados não supervisionado a partir do EuroSAT, i.e, descartando os rótulos.
-    """
+    """Wrap the EuroSAT dataset to return images without their labels."""
     def __init__(self, base):
         self.base = base
 
@@ -19,53 +17,54 @@ class Unlabeled(Dataset):
         return len(self.base)
 
     def __getitem__(self, idx):
-        return self.base[idx][0]  # Retorna apenas a imagem, descartando o rótulo
+        return self.base[idx][0]
 
 
 def non_supervised_loader(transform, batch_size:int=256, seed:int=0, num_workers:int=4, unlabeled_frac:float=1.0):
     """
-    Cria um DataLoader para o conjunto de dados EuroSAT sem rótulos (não supervisionado).
+    Create a DataLoader for unlabeled EuroSAT training images.
 
     Args:
-        transform: Transformações a serem aplicadas às imagens.
-        batch_size (int): Tamanho do batch.
-        seed (int): Semente para reprodutibilidade.
-        num_workers (int): Número de workers para carregamento paralelo.
-        unlabeled_frac (float): 1.0 usa todo o split de treino; 0.5 usa o subconjunto fixo unlabeled50.
+        transform: Transformations to apply to the images.
+        batch_size (int): Number of images per batch.
+        seed (int): Random seed for reproducibility.
+        num_workers (int): Number of workers for parallel loading.
+        unlabeled_frac (float): 1.0 uses the full training split. 0.5 uses the fixed unlabeled50 subset.
 
     Returns:
-        DataLoader: Um DataLoader para o conjunto de dados EuroSAT sem rótulos.
+        DataLoader: A data loader for unlabeled EuroSAT images.
     """
     if num_workers == 0:
-        raise ValueError("num_workers não pode ser 0 para que a seed funcione corretamente. Use num_workers=1 ou mais.")
+        raise ValueError("Use num_workers=1 or higher for reproducible worker seeding.")
 
-    splits, _ = load_splits() # Subsets rotulados não são usados; só o split de treino
+    splits, _ = load_splits()  # Use the training split and discard the labeled subsets.
     base = EuroSAT(root="data", download=True, transform=transform)
-    train_abs = splits['train'][unlabeled_indices(unlabeled_frac)] # índices relativos ao treino -> absolutos
+    train_abs = splits['train'][unlabeled_indices(unlabeled_frac)]  # Map training-relative indices to absolute indices.
     dataset = Unlabeled(Subset(base, train_abs))
     return DataLoader(
-        dataset=dataset, batch_size=batch_size, shuffle=True, drop_last=True, # drop_last é útil pois VICReg calcula variância e covariância dentro do batch
+        # VICReg computes variance and covariance within each batch.
+        dataset=dataset, batch_size=batch_size, shuffle=True, drop_last=True,
         num_workers=num_workers, pin_memory=True,
-        persistent_workers=False, # a retomada restaura o gerador e precisa de workers novos a cada época
+        persistent_workers=False,  # Resuming restores the generator and requires fresh workers each epoch.
         generator=torch.Generator().manual_seed(seed)
     )
 
 
 def supervised_loader(split: SPLITS, batch_size:int=256, num_workers:int=4):
     """
-    Cria um DataLoader para o conjunto de dados EuroSAT com rótulos (supervisionado).
+    Create a DataLoader for labeled EuroSAT images.
 
     Args:
-        split (SPLITS): O split do conjunto de dados a ser carregado ('train', 'val' ou 'test').
-        batch_size (int): Tamanho do batch.
-        num_workers (int): Número de workers para carregamento paralelo.
+        split (SPLITS): Dataset split to load ('train', 'val', or 'test').
+        batch_size (int): Number of images per batch.
+        num_workers (int): Number of workers for parallel loading.
 
     Returns:
-        DataLoader: Um DataLoader para o conjunto de dados EuroSAT com rótulos.
+        DataLoader: A data loader for labeled EuroSAT images.
     """
     splits, _ = load_splits()
     if num_workers == 0:
-        raise ValueError("num_workers não pode ser 0 para que a seed funcione corretamente. Use num_workers=1 ou mais.")
+        raise ValueError("Use num_workers=1 or higher for reproducible worker seeding.")
 
     base = EuroSAT(root="data", download=True, transform=eval_transform())
     dataset = Subset(base, splits[split])

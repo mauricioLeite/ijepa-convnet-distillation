@@ -17,4 +17,5 @@ def test_one_epoch_run_and_refusals(method, tmp_path, run_script):
     init = torch.load("artifacts/inits/init_small_0.pt", map_location="cpu")
     assert final["backbone"].keys() == init.keys() and not all(torch.equal(final["backbone"][k], init[k]) for k in init)
     assert run_script("train", *args).returncode == 3
-    assert run_script("resume", d).returncode == 3  # run concluído: recusa com 3 (decisão do controlador; o roteiro dizia 1)
+    # The implementation uses exit code 3 for finished runs. The original plan specified 1.
+    assert run_script("resume", d).returncode == 3

@@ -1,8 +1,8 @@
-"""Proteção dos dados do experimento: nada é apagado nem sobrescrito.
+"""Manage experiment output provenance and protect recorded data.
 
-Raízes de saída, carimbos de tempo, hashes, estado do git, escrita sem
-sobrescrita, escrita atômica de run.json, "supersede", registro append-only de
-execuções (`tracked`) e logger. Não importa `protocol`.
+Provide output roots, timestamps, hashes, Git state, write-once output,
+atomic run.json updates, archival moves, append-only execution tracking,
+and logging. Independent of protocol.
 """
 import contextlib
 import hashlib
@@ -16,14 +16,14 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-# Únicas leituras dessas variáveis no projeto.
+# Read the output root environment variables here for the whole project.
 RESULTS_DIR = Path(os.environ.get("MO433_RESULTS_DIR", "results"))
 FEATURES_DIR = Path(os.environ.get("MO433_FEATURES_DIR", "features"))
-EXECUTIONS_LOG = RESULTS_DIR / "execucoes.jsonl"
+EXECUTIONS_LOG = RESULTS_DIR / "executions.jsonl"
 
 
 def utc_stamp() -> str:
-    """Instante UTC em ISO 8601 básico (20261031T230442Z); ordena como string."""
+    """Return a UTC timestamp in sortable basic ISO 8601 format (20261031T230442Z)."""
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
@@ -43,12 +43,12 @@ def _git(*args: str) -> str | None:
     return r.stdout if r.returncode == 0 else None
 
 
-# Só o código sujo importa para a proveniência: editar docs/ durante a campanha não suja os runs.
+# Only code changes mark the run as dirty. The campaign can edit docs/ independently.
 CODE_PATHS = ["src", "scripts", "tests", "pyproject.toml", "uv.lock", "Dockerfile", "docker-compose.yml"]
 
 
 def git_state() -> dict:
-    """Commit atual e se o código (`CODE_PATHS`) tem mudanças; `None` onde o git não responde."""
+    """Return the current commit and whether CODE_PATHS changed, with None for unavailable Git results."""
     commit = _git("rev-parse", "HEAD")
     status = _git("status", "--porcelain", "--", *CODE_PATHS)
     return {
@@ -58,7 +58,7 @@ def git_state() -> dict:
 
 
 def _write_temp(directory: Path, name: str, data: bytes) -> Path:
-    """Grava `data` em um temporário na pasta de destino e devolve o caminho."""
+    """Write data to a temporary file in the destination directory and return its path."""
     with tempfile.NamedTemporaryFile(dir=directory, prefix=f".{name}.", suffix=".tmp", delete=False) as f:
         tmp = Path(f.name)
         try:
@@ -73,10 +73,10 @@ def _write_temp(directory: Path, name: str, data: bytes) -> Path:
 
 
 def write_new(path, data: str | bytes) -> Path:
-    """Cria `path` com `data`; levanta FileExistsError se já existir (nunca sobrescreve).
+    """Write data to a new path, raising FileExistsError if the destination exists.
 
-    O conteúdo é gravado em um temporário e publicado com `os.link`, que é
-    atômico e falha se o destino existe: ninguém vê o arquivo pela metade.
+    Publish the completed temporary file with os.link, which is atomic and
+    fails if the destination already exists.
     """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -91,7 +91,7 @@ def write_new(path, data: str | bytes) -> Path:
 
 
 def write_json_atomic(path, obj) -> Path:
-    """Regrava `path` por troca atômica (temporário + `os.replace`). Só para run.json."""
+    """Replace path atomically using a temporary file and os.replace. Reserved for run.json."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = _write_temp(path.parent, path.name, json.dumps(obj, indent=2).encode("utf-8"))
@@ -103,7 +103,7 @@ def write_json_atomic(path, obj) -> Path:
 
 
 def supersede(path) -> Path:
-    """Move arquivo ou pasta para `<pasta>/_superseded/<nome>__<stamp>`; nunca apaga."""
+    """Move a file or directory into <parent>/_superseded/<name>__<stamp>."""
     path = Path(path)
     dest = path.parent / "_superseded" / f"{path.name}__{utc_stamp()}"
     if dest.exists() or dest.is_symlink():
@@ -115,11 +115,11 @@ def supersede(path) -> Path:
 
 @contextlib.contextmanager
 def tracked(command: str, argv: list[str]):
-    """Acrescenta uma linha em EXECUTIONS_LOG ao sair do bloco, e repropaga a exceção.
+    """Append a record to EXECUTIONS_LOG when the block exits and propagate exceptions.
 
-    Entrega `rec`; o chamador registra as saídas com `rec["outputs"].append(str(path))`.
-    `status`: "ok" (sem exceção ou SystemExit 0/None), "skipped" (SystemExit 3, nada
-    feito) ou "failed" (qualquer outra exceção ou código, com `error = repr(exc)`).
+    The caller records outputs using rec["outputs"].append(str(path)).
+    Status is "ok" for regular completion or SystemExit 0/None, "skipped" for
+    SystemExit 3, and "failed" for other exceptions or exit codes with error = repr(exc).
     """
     rec = {
         "command": command,
@@ -151,9 +151,9 @@ def tracked(command: str, argv: list[str]):
 
 
 def get_logger(name: str, log_file: Path | None = None) -> logging.Logger:
-    """Logger em UTC para stdout e, se dado, para `log_file` (append).
+    """Return a UTC logger for stdout and optionally append to log_file.
 
-    Chamar de novo com o mesmo nome não duplica handlers.
+    Repeated calls with the same name reuse handlers.
     """
     logger = logging.getLogger(name)
     logger.setLevel(logging.INFO)

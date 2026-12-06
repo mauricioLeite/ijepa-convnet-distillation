@@ -1,4 +1,4 @@
-"""Teste de fronteira: falhar no meio e retomar reproduz o treino contínuo, bit a bit."""
+"""Verify that interrupted and resumed training matches uninterrupted training bit for bit."""
 import json
 import random
 from dataclasses import asdict
@@ -26,7 +26,7 @@ class BB(torch.nn.Module):
 
 
 class Augmented(Dataset):
-    """Augmentation aleatória em __getitem__ (nos workers, quando há): flip e ruído."""
+    """Apply random flips and noise in `__getitem__`, in the worker process when available."""
 
     def __init__(self, images):
         self.images = images
@@ -43,7 +43,7 @@ class Augmented(Dataset):
 
 def fresh():
     torch.manual_seed(0)
-    random.seed(0)  # sem workers, a augmentation usa o `random` global do processo
+    random.seed(0)  # With zero workers, augmentation uses the process-wide `random` generator.
     return BB(), torch.nn.Linear(4, 4)
 
 
@@ -59,25 +59,26 @@ def make_loss(fail_after_steps=None):
     def f(batch, backbone, projector):
         calls["n"] += 1
         if fail_after_steps is not None and calls["n"] > fail_after_steps:
-            raise RuntimeError("interrompido")
+            raise RuntimeError("interrupted")
         return (projector(backbone(batch)).float() ** 2).mean()
     return f
 
 
 def diag(bb, device):
-    return {"knn_val": float(bb.c.weight.sum().detach())}  # depende dos pesos
+    return {"knn_val": float(bb.c.weight.sum().detach())}  # Depends on the model weights.
 
 
 @pytest.mark.parametrize("num_workers", [0, 2])
 def test_resume_matches_continuous(tmp_path, tiny_images, num_workers):
-    kw = dict(method="vicreg", size="small", seed=0, epochs=2, diag_every=1, warmup_epochs=1)  # num_workers só vale para o loader, montado à parte
-    a1 = TrainArgs(**kw, out_root=str(tmp_path / "continuo"))
+    # num_workers is used only by the separately constructed loader.
+    kw = dict(method="vicreg", size="small", seed=0, epochs=2, diag_every=1, warmup_epochs=1)
+    a1 = TrainArgs(**kw, out_root=str(tmp_path / "continuous"))
     d1 = create_run(a1)
     train_loop(a1, d1, *fresh(), loader(tiny_images, num_workers), make_loss(), diagnostics_fn=diag, device="cpu")
 
-    a2 = TrainArgs(**kw, out_root=str(tmp_path / "interrompido"))
+    a2 = TrainArgs(**kw, out_root=str(tmp_path / "interrupted"))
     d2 = create_run(a2)
-    with pytest.raises(RuntimeError):  # 2 passos por época: falha no primeiro passo da época 2
+    with pytest.raises(RuntimeError):  # Two steps per epoch, with a failure at the first step of epoch 2.
         train_loop(a2, d2, *fresh(), loader(tiny_images, num_workers), make_loss(fail_after_steps=2),
                    diagnostics_fn=diag, device="cpu")
     check_resumable(d2)
@@ -98,7 +99,7 @@ def test_resume_matches_continuous(tmp_path, tiny_images, num_workers):
 
 @pytest.mark.parametrize("method", ["vicreg", "distill"])
 def test_run_training_picks_the_builder_by_method(tmp_path, monkeypatch, tiny_images, method):
-    """B e C passam pelo mesmo run_training/train_loop; só o `build` muda."""
+    """B and C share `run_training` and `train_loop` and use method-specific builders."""
     import training.distill as D
     import training.vicreg as V
     seen = {}
@@ -116,7 +117,8 @@ def test_run_training_picks_the_builder_by_method(tmp_path, monkeypatch, tiny_im
     d = create_run(a)
     assert run_training(a, d, device="cpu") == d
     assert seen == {"build": method, "device": torch.device("cpu")} and (d / "final.pt").exists()
-    m = read_metrics(d)  # o diag falso grava só knn_val: dim_std vazio prova que o diagnóstico real (EuroSAT) não rodou
+    # The stand-in writes only knn_val. Empty dim_std confirms that the EuroSAT diagnostics did not run.
+    m = read_metrics(d)
     assert m.knn_val.notna().all() and m.dim_std.isna().all()
 
 
@@ -124,11 +126,11 @@ def test_run_training_refuses_cpu_fallback_without_gpu(tmp_path, monkeypatch):
     import training.distill as D
     import training.vicreg as V
     monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
-    monkeypatch.setattr(V, "build", lambda *a, **kw: pytest.fail("build não deve rodar sem GPU"))
-    monkeypatch.setattr(D, "build", lambda *a, **kw: pytest.fail("build não deve rodar sem GPU"))
+    monkeypatch.setattr(V, "build", lambda *a, **kw: pytest.fail("build requires a GPU for the default device"))
+    monkeypatch.setattr(D, "build", lambda *a, **kw: pytest.fail("build requires a GPU for the default device"))
     a = TrainArgs(method="vicreg", size="small", seed=0, epochs=1, warmup_epochs=1, out_root=str(tmp_path))
     d = create_run(a)
-    with pytest.raises(RuntimeError, match="sem GPU"):
+    with pytest.raises(RuntimeError, match="No GPU available"):
         run_training(a, d, device=None)
     assert not (d / "last.pt").exists()
 
@@ -137,12 +139,13 @@ def test_run_training_refuses_second_process_on_same_run(tmp_path, monkeypatch):
     import fcntl
     import training.distill as D
     import training.vicreg as V
-    monkeypatch.setattr(V, "build", lambda *a, **kw: pytest.fail("o segundo processo não pode chegar ao build"))
-    monkeypatch.setattr(D, "build", lambda *a, **kw: pytest.fail("o segundo processo não pode chegar ao build"))
+    monkeypatch.setattr(V, "build", lambda *a, **kw: pytest.fail("The second process reached build"))
+    monkeypatch.setattr(D, "build", lambda *a, **kw: pytest.fail("The second process reached build"))
     a = TrainArgs(method="vicreg", size="small", seed=0, epochs=1, warmup_epochs=1, out_root=str(tmp_path))
     d = create_run(a)
     with open(d / "config.json") as holder:
-        fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)  # flock é por descritor aberto: vale como outro processo
-        with pytest.raises(RuntimeError, match="outro processo"):
+        # flock is tied to the open file description, so this simulates another process.
+        fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with pytest.raises(RuntimeError, match="Another process"):
             run_training(a, d, device="cpu")
     assert not (d / "last.pt").exists()

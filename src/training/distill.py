@@ -1,4 +1,4 @@
-"""Linha C: distilação por cosseno do professor I-JEPA no estudante."""
+"""Condition C distills the I-JEPA teacher into the student with a cosine loss."""
 from typing import Callable
 
 import torch
@@ -13,13 +13,13 @@ from training.config import TrainArgs
 
 
 def cosine_distill_loss(z: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-    """1 - média do cosseno entre projeção e alvo, em float32 com autocast desligado."""
+    """Compute one minus mean cosine similarity between projection and target in float32 with autocast disabled."""
     with torch.autocast(device_type=z.device.type, enabled=False):
         return 1 - F.cosine_similarity(z.float(), target.float(), dim=1).mean()
 
 
 def make_compute_loss(teacher: torch.nn.Module) -> Callable:
-    """Fecha sobre o professor; a mesma view vai ao professor (sem gradiente) e ao estudante."""
+    """Capture the teacher and pass the same view to both models, with gradients disabled for the teacher."""
     def compute_loss(view, backbone, projector):
         with torch.no_grad():
             target = teacher(view)
@@ -28,8 +28,11 @@ def make_compute_loss(teacher: torch.nn.Module) -> Callable:
 
 
 def build(a: TrainArgs, device):
-    """Monta (backbone, projetor, loader, compute_loss) da linha C. Só o professor vai ao device aqui; train_loop move
-    estudante e projetor (e define channels_last)."""
+    """Build (backbone, projector, loader, compute_loss) for condition C.
+
+    Move the teacher to `device` here. `train_loop` moves the student and projector
+    and sets the student memory format to `channels_last`.
+    """
     backbone = load_student_from_init(a.size, a.seed)
     torch.manual_seed(a.seed)
     projector = DistillProjector(backbone.num_features)

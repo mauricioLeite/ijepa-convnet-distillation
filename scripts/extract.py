@@ -1,7 +1,7 @@
-"""Extrai e guarda em cache as features de um encoder congelado (random, professor ou run treinado).
+"""Extract and cache features for a frozen encoder (untrained, teacher, or trained run).
 
-Nunca sobrescreve: splits já extraídos são só validados; se todos existem e são válidos,
-não faz nada e sai com código 3. Identidade divergente: sai com código 1.
+Validate already extracted splits. If all exist and are valid, leave the cache
+intact and exit with code 3. An identity mismatch exits with code 1.
 """
 import argparse
 import sys
@@ -19,17 +19,17 @@ def main():
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--kind", choices=["random", "teacher"])
     which.add_argument("--run", type=Path, help="results/runs/<run_id>")
-    parser.add_argument("--size", choices=sorted(SIZES), help="com --kind random")
-    parser.add_argument("--seed", type=int, help="com --kind random")
+    parser.add_argument("--size", choices=sorted(SIZES), help="with --kind random")
+    parser.add_argument("--seed", type=int, help="with --kind random")
     parser.add_argument("--splits", nargs="+", choices=SPLITS, required=True)
     parser.add_argument("--num-workers", type=int, default=NUM_WORKERS)
     args = parser.parse_args()
     if args.kind == "random" and (args.size is None or args.seed is None):
-        parser.error("--kind random exige --size e --seed")
+        parser.error("--kind random requires --size and --seed")
     if len(set(args.splits)) != len(args.splits):
-        parser.error("--splits repetidos")
+        parser.error("--splits contains duplicates")
     if args.num_workers < 0:
-        parser.error("--num-workers não pode ser negativo")
+        parser.error("--num-workers must be nonnegative")
 
     with tracked("extract", sys.argv[1:]) as rec:
         if args.run is not None:
@@ -42,16 +42,16 @@ def main():
         try:
             status = extract_splits(kind, args.splits, num_workers=args.num_workers, **params)
         except ValueError as exc:
-            if out.is_dir():  # cache existente que não confere com os arquivos atuais
-                print(f"se o cache em {out} está desatualizado, mova-o antes de extrair de novo:")
+            if out.is_dir():  # Offer a recovery hint if a cache directory exists.
+                print(f"if the cache at {out} is stale, move it before extracting again:")
                 print(f"  python -c \"from provenance import supersede; supersede({str(out)!r})\"")
-            raise SystemExit(f"erro: {exc}")  # código 1; `tracked` guarda a causa no log
+            raise SystemExit(f"error: {exc}")  # Exit 1; tracked records the cause.
         for split, state in status.items():
-            print(f"{split}: {'já existe e confere' if state == 'exists' else 'extraído'}")
+            print(f"{split}: {'already exists and matches' if state == 'exists' else 'extracted'}")
             if state == "written":
                 rec["outputs"] += [str(out / f"{split}.npz"), str(out / f"{split}.json")]
         if all(state == "exists" for state in status.values()):
-            print(f"nada feito: {out}")
+            print(f"nothing done: {out}")
             raise SystemExit(3)
 
 

@@ -46,7 +46,7 @@ def test_teacher_gets_no_grad(tiny_images):
 
 
 class StandInTeacher(FrozenEvalModule):
-    """Pequeno no lugar do ViT-H: só precisa ser congelado e ficar em eval."""
+    """Small substitute for ViT-H that stays frozen and in evaluation mode."""
     num_features = 1280
 
     def __init__(self):
@@ -78,11 +78,11 @@ def test_build_assembles_line_c(monkeypatch, tmp_path, tiny_images):
     backbone, projector, loader, compute_loss = distill.build(a, "cpu")
     assert backbone is student and loader == "loader" and callable(compute_loss)
     assert isinstance(projector, DistillProjector)
-    assert isinstance(seen["transform"], VICRegViewTransform)  # uma única view, não duas
+    assert isinstance(seen["transform"], VICRegViewTransform)  # One view per image.
     assert seen["batch_size"] == 256 and seen["seed"] == 1
     assert seen["num_workers"] == 2 and seen["unlabeled_frac"] == 0.5
 
-    # mesmo seed, mesmo projetor
+    # The same seed should initialize identical projectors.
     torch.manual_seed(1)
     expected = DistillProjector(student.num_features)
     for p, q in zip(projector.parameters(), expected.parameters()):

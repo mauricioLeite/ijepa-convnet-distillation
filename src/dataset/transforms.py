@@ -5,17 +5,17 @@ from protocol import IMAGENET_MEAN, IMAGENET_STD, STUDENT_SIZE, VICREG_KWARGS
 
 
 def train_transform_standalone_student():
-    """Linha B: duas views por imagem, para a loss do VICReg."""
+    """Produce two views per image for the VICReg loss in condition B."""
     return VICRegTransform(**VICREG_KWARGS)
 
 
 def train_transform_for_distillation():
-    """Linha C: uma única view com a mesma augmentation de B, compartilhada entre aluno e professor."""
+    """Produce one view shared by student and teacher in condition C, using the augmentations from B."""
     return VICRegViewTransform(**VICREG_KWARGS)
 
 
 def eval_transform():
-    """Determinística, usada em toda extração de features, de todos os encoders."""
+    """Return the deterministic transform used for feature extraction from every encoder."""
     return T.Compose([
         T.Resize(STUDENT_SIZE),
         T.CenterCrop(STUDENT_SIZE),

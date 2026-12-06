@@ -1,8 +1,8 @@
-"""Agrega os probes dos encoders do manifesto em tabelas (`per_run`, `by_seed`, `main`, `gap`, diagnósticos).
+"""Aggregate probes for the encoders in the manifest into per-run, per-seed, main, gap, and diagnostic tables.
 
-Lê só o manifesto, o `config.json` dos runs listados e os CSVs listados; qualquer
-incompatibilidade aborta antes de gravar. Cada execução cria uma pasta nova
-`RESULTS_DIR/tables/<stamp>/`; nada é sobrescrito.
+Read only the manifest, the listed runs' config.json files, and the listed CSVs.
+Abort on any mismatch before writing. Each execution creates a new
+RESULTS_DIR/tables/<stamp>/ directory and leaves existing outputs intact.
 """
 import argparse
 import sys
@@ -23,7 +23,7 @@ def main():
             tables = aggregate.aggregate(args.campaign, args.split)
             tables[f"diagnostics_{args.split}"] = aggregate.collect_diagnostics(args.campaign, args.split)
         except (ValueError, OSError) as exc:
-            raise SystemExit(f"erro: {exc}")  # código 1; `tracked` guarda a causa no log
+            raise SystemExit(f"error: {exc}")  # Exit 1; tracked records the cause.
         out_dir = RESULTS_DIR / "tables" / utc_stamp()
         for name, df in tables.items():
             rec["outputs"].append(str(write_new(out_dir / f"{name}.csv", df.to_csv(index=False))))

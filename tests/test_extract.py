@@ -37,14 +37,14 @@ def test_existing_valid_splits_are_not_recomputed(tmp_path, monkeypatch):
     import evaluation.extract as E
     from dataset.splits import load_splits
     monkeypatch.setattr(F, "FEATURES_ROOT", tmp_path)
-    monkeypatch.setattr(E, "load_encoder", lambda *a, **k: (_ for _ in ()).throw(AssertionError("carregou o encoder")))
+    monkeypatch.setattr(E, "load_encoder", lambda *a, **k: (_ for _ in ()).throw(AssertionError("loaded the encoder")))
     idx = load_splits()[0]["val"]
     F.save_features("teacher_imagenet", "val", np.zeros((len(idx), 2), np.float32), np.zeros(len(idx), int), idx,
                     F.expected_identity("teacher", teacher_norm="imagenet"))
     assert extract_splits("teacher", ["val"], teacher_norm="imagenet", device="cpu") == {"val": "exists"}
 
 def _fake_data(monkeypatch, tmp_path):
-    """Init aleatorio em tmp_path, splits reduzidos a 12 indices e loader falso."""
+    """Use a temporary random initialization, 12 split indices, and a fake loader."""
     import evaluation.extract as E
     import evaluation.features as F
     import models.student as S
@@ -80,7 +80,7 @@ def test_extract_splits_refuses_changed_checkpoint(tmp_path, monkeypatch):
     torch.save(S.build_initialized_student("small", 1).state_dict(), S.init_path("small", 0))
     with pytest.raises(ValueError):
         extract_splits("random", ["val"], **kw)
-    with pytest.raises(ValueError):  # a identidade mudou: nada novo e gravado
+    with pytest.raises(ValueError):  # The identity changed, so no new data is written.
         extract_splits("random", ["val", "test"], **kw)
     assert not (F.features_dir("random_small_s0") / "test.npz").exists()
 
@@ -128,7 +128,7 @@ def test_wrong_size_rejected_even_when_all_splits_exist(tmp_path, monkeypatch):
 
 def test_extract_splits_validates_split_names(tmp_path, monkeypatch):
     import evaluation.extract as E
-    monkeypatch.setattr(E, "load_encoder", lambda *a, **k: (_ for _ in ()).throw(AssertionError("carregou o encoder")))
+    monkeypatch.setattr(E, "load_encoder", lambda *a, **k: (_ for _ in ()).throw(AssertionError("loaded the encoder")))
     for bad in (["valid"], ["val", "val"]):
         with pytest.raises(ValueError):
             extract_splits("teacher", bad, teacher_norm="imagenet", device="cpu")

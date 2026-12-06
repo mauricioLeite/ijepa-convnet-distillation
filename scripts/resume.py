@@ -1,7 +1,7 @@
-"""Retoma um run interrompido a partir do config.json e do last.pt da pasta.
+"""Resume an interrupted run from config.json and last.pt in its directory.
 
-Aceita só a pasta do run: outro lr ou outras épocas são outro run (scripts/train.py).
-Run já concluído: não faz nada e sai com código 3.
+Pass the run directory. To change the learning rate or epoch count, start a new
+run with scripts/train.py. If the run is complete, exit with code 3.
 """
 import argparse
 import sys
@@ -20,11 +20,11 @@ def main():
     with tracked("resume", sys.argv[1:]) as rec:
         try:
             check_resumable(args.run_dir)
-        except RuntimeError as exc:  # run concluído: nada a fazer
+        except RuntimeError as exc:  # The run is already complete.
             print(exc)
             raise SystemExit(3)
         except FileNotFoundError as exc:
-            raise SystemExit(f"erro: {exc}")
+            raise SystemExit(f"error: {exc}")
         rec["outputs"].append(str(args.run_dir))
         run_training(load_config(args.run_dir), args.run_dir)
         rec["outputs"].append(str(args.run_dir / "final.pt"))

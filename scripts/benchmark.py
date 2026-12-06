@@ -1,7 +1,7 @@
-"""Mede parâmetros, FLOPs, latência de inferência e custo por passo de treino (B e C).
+"""Measure parameters, FLOPs, inference latency, and training cost per step for B and C.
 
-O passo de treino medido é o `training.loop.train_step`, o mesmo de `train_loop`.
-Nunca sobrescreve: o nome de saída leva o carimbo de tempo; se existir, sai com erro.
+The benchmark uses training.loop.train_step, the same step used by train_loop.
+The output name includes a timestamp. The benchmark fails if that path already exists.
 """
 import argparse
 import gc
@@ -64,7 +64,7 @@ def env_info() -> dict:
 
 
 def measure_params_flops(encoder, input_size=STUDENT_SIZE, batch=1) -> dict:
-    """Parâmetros e FLOPs de um forward (convenção de `FlopCounterMode`) em float32."""
+    """Parameters and FLOPs of a float32 forward pass under the FlopCounterMode convention."""
     from torch.utils.flop_counter import FlopCounterMode
 
     encoder.eval()
@@ -76,7 +76,7 @@ def measure_params_flops(encoder, input_size=STUDENT_SIZE, batch=1) -> dict:
 
 
 def measure_latency(encoder, device, batch=BATCH_SIZE, input_size=STUDENT_SIZE, warmup=10, iters=50) -> dict:
-    """Latência de um forward em bf16 (autocast só em CUDA); a entrada já está no device."""
+    """Latency of a bf16 forward pass with CUDA-only autocast and input already on the device."""
     device = torch.device(device)
     encoder.eval()
     x = torch.randn(batch, 3, input_size, input_size, device=device)
@@ -98,11 +98,11 @@ def measure_latency(encoder, device, batch=BATCH_SIZE, input_size=STUDENT_SIZE, 
 
 
 def _train_step_ms(build, args, steps, device) -> tuple[float, float | None]:
-    """ms por passo e pico de memória de `training.loop.train_step` sobre os batches do loader de `build`."""
+    """Milliseconds per step and peak memory for training.loop.train_step on batches from build."""
     backbone, projector, loader, compute_loss = build(args, device)
     if len(loader) < WARMUP_STEPS + steps:
-        raise ValueError(f"o loader tem {len(loader)} batches; --steps {steps} pede {WARMUP_STEPS + steps}")
-    backbone.to(device, memory_format=torch.channels_last)   # como train_loop; o professor já veio no device
+        raise ValueError(f"the loader has {len(loader)} batches; --steps {steps} requires {WARMUP_STEPS + steps}")
+    backbone.to(device, memory_format=torch.channels_last)  # As in train_loop, the teacher is already on the device.
     projector.to(device)
     backbone.train()
     projector.train()
@@ -111,7 +111,7 @@ def _train_step_ms(build, args, steps, device) -> tuple[float, float | None]:
     if torch.device(device).type == "cuda":
         torch.cuda.reset_peak_memory_stats()
     total = 0.0
-    for i, batch in enumerate(itertools.islice(loader, WARMUP_STEPS + steps)):   # a espera pelo loader fica fora do tempo
+    for i, batch in enumerate(itertools.islice(loader, WARMUP_STEPS + steps)):  # Exclude loader wait time.
         _sync(device)
         start = time.perf_counter()
         train_step(batch, backbone, projector, compute_loss, opt, sch, device)
@@ -123,22 +123,22 @@ def _train_step_ms(build, args, steps, device) -> tuple[float, float | None]:
 
 def _loader_img_s(loader, steps) -> float:
     batches = iter(loader)
-    next(batches)                                            # a partida dos workers fica fora do tempo
+    next(batches)  # Exclude worker startup time.
     start = time.perf_counter()
     n = sum(len(b[0]) for b in itertools.islice(batches, steps))
     return n / (time.perf_counter() - start)
 
 
 def measure_step_costs(size, batch=BATCH_SIZE, steps=20, unlabeled_frac=1.0, device="cuda") -> dict:
-    """Custos de B (VICReg) e C (distilação) por passo, do professor, da extração e de um k-NN."""
+    """Per-step costs for B (VICReg) and C (distillation), plus teacher, extraction, and k-NN costs."""
     res = dict(env=env_info(), batch=batch, dtype="bf16")
     args = lambda method: TrainArgs(method=method, size=size, seed=0, unlabeled_frac=unlabeled_frac, batch_size=batch)
 
     backbone, projector, loader, _ = vicreg.build(args("vicreg"), device)
     res["steps_per_epoch"] = len(loader)
     if len(loader) < 1 + steps:
-        raise ValueError(f"o loader tem {len(loader)} batches; --steps {steps} pede {1 + steps}")
-    res["loader_only_img_s"] = _loader_img_s(loader, steps)   # loader de B (duas views por imagem); conta imagens
+        raise ValueError(f"the loader has {len(loader)} batches; --steps {steps} requires {1 + steps}")
+    res["loader_only_img_s"] = _loader_img_s(loader, steps)  # The B loader produces two views per image. Count images.
     del backbone, projector, loader
     _free(device)
 
@@ -157,11 +157,11 @@ def measure_step_costs(size, batch=BATCH_SIZE, steps=20, unlabeled_frac=1.0, dev
     student = load_student_from_init(size, 0).to(device)
     start = time.perf_counter()
     feats, _ = extract_features(student, itertools.islice(supervised_loader("train", batch, NUM_WORKERS), steps), device)
-    res["extract_img_s"] = len(feats) / (time.perf_counter() - start)   # inclui o loader e a partida dos workers
+    res["extract_img_s"] = len(feats) / (time.perf_counter() - start)  # Include loading and worker startup.
     del student
     _free(device)
 
-    splits, _ = load_splits()                                # k-NN a 100% dos rótulos: só as formas importam
+    splits, _ = load_splits()  # k-NN with 100% of the labels. Only the shapes matter.
     rng = np.random.default_rng(0)
     d = SIZES[size][-1]
     x_fit, x_query = rng.normal(size=(len(splits["train"]), d)), rng.normal(size=(len(splits["val"]), d))
@@ -181,7 +181,7 @@ def _measure_inference(args) -> dict:
         encoder = _load_encoder(name).to(args.device)
         out[name] = {**measure_params_flops(encoder, STUDENT_SIZE), **measure_latency(
             encoder, args.device, args.batch, STUDENT_SIZE, args.warmup, args.iters)}
-        print(f"{name}: {out[name]['images_per_s']:.1f} img/s, {out[name]['params']:,} parâmetros")
+        print(f"{name}: {out[name]['images_per_s']:.1f} img/s, {out[name]['params']:,} parameters")
         del encoder
         _free(args.device)
     return out
@@ -190,27 +190,27 @@ def _measure_inference(args) -> dict:
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--what", choices=["inference", "train"], required=True)
-    parser.add_argument("--encoders", nargs="+", choices=ENCODERS, help="com --what inference")
+    parser.add_argument("--encoders", nargs="+", choices=ENCODERS, help="with --what inference")
     parser.add_argument("--batch", type=int, default=BATCH_SIZE)
-    parser.add_argument("--warmup", type=int, default=10, help="com --what inference")
-    parser.add_argument("--iters", type=int, default=50, help="com --what inference")
-    parser.add_argument("--size", choices=sorted(SIZES), help="com --what train")
-    parser.add_argument("--steps", type=int, default=20, help="com --what train")
-    parser.add_argument("--unlabeled-frac", type=float, choices=UNLABELED_FRACS, default=1.0, help="com --what train")
+    parser.add_argument("--warmup", type=int, default=10, help="with --what inference")
+    parser.add_argument("--iters", type=int, default=50, help="with --what inference")
+    parser.add_argument("--size", choices=sorted(SIZES), help="with --what train")
+    parser.add_argument("--steps", type=int, default=20, help="with --what train")
+    parser.add_argument("--unlabeled-frac", type=float, choices=UNLABELED_FRACS, default=1.0, help="with --what train")
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--out-dir", type=Path, default=RESULTS_DIR / "benchmark")
     args = parser.parse_args()
     if args.what == "inference" and not args.encoders:
-        parser.error("--what inference exige --encoders")
+        parser.error("--what inference requires --encoders")
     if args.what == "train" and args.size is None:
-        parser.error("--what train exige --size")
+        parser.error("--what train requires --size")
     if min(args.batch, args.steps, args.iters) < 1 or args.warmup < 0:
-        parser.error("--batch, --steps e --iters devem ser positivos e --warmup não negativo")
+        parser.error("--batch, --steps, and --iters must be positive, and --warmup must be nonnegative")
 
     with tracked("benchmark", sys.argv[1:]) as rec:
         try:
             if torch.device(args.device).type == "cuda" and not torch.cuda.is_available():
-                raise ValueError("--device cuda, mas não há GPU disponível")
+                raise ValueError("--device cuda requires an available GPU")
             if args.what == "inference":
                 result, name = _measure_inference(args), f"inference_{utc_stamp()}.json"
             else:
@@ -219,7 +219,7 @@ def main():
                 name = f"train_{args.size}_u{round(args.unlabeled_frac * 100)}_{utc_stamp()}.json"
             rec["outputs"].append(str(write_new(args.out_dir / name, json.dumps(result, indent=2) + "\n")))
         except (ValueError, FileNotFoundError, FileExistsError) as exc:
-            raise SystemExit(f"erro: {exc}")
+            raise SystemExit(f"error: {exc}")
         print(rec["outputs"][-1])
 
 

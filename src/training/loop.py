@@ -1,4 +1,4 @@
-"""Passo de treino único do projeto (usado por B, C e pelo benchmark) e o laço de treino com retomada."""
+"""Shared training step for B, C, and the benchmark, plus the resumable training loop."""
 import fcntl
 import math
 import random
@@ -23,7 +23,7 @@ def build_optimizer(params, lr: float, weight_decay: float) -> torch.optim.AdamW
 
 
 def build_scheduler(opt, total_steps: int, warmup_steps: int) -> torch.optim.lr_scheduler.LambdaLR:
-    """Linear de 0 a 1 em `warmup_steps`, depois cosseno até 0 em `total_steps`."""
+    """Increase linearly from 0 to 1 over `warmup_steps`, then decay to 0 by `total_steps` with a cosine schedule."""
     def factor(s: int) -> float:
         if s < warmup_steps:
             return (s + 1) / warmup_steps
@@ -33,7 +33,7 @@ def build_scheduler(opt, total_steps: int, warmup_steps: int) -> torch.optim.lr_
 
 
 def to_device(batch, device):
-    """Move tensores (aninhados em list/tuple) para `device`; tensores 4-D vão em channels_last."""
+    """Move tensors in nested lists or tuples to `device`, using `channels_last` for 4-D tensors."""
     if isinstance(batch, torch.Tensor):
         batch = batch.to(device)
         return batch.contiguous(memory_format=torch.channels_last) if batch.ndim == 4 else batch
@@ -43,12 +43,14 @@ def to_device(batch, device):
 
 
 def train_step(batch, backbone, projector, compute_loss, opt, sch, device) -> torch.Tensor:
-    """Um passo de otimização. `compute_loss` roda dentro do autocast bf16 (só em CUDA) e
-    deve calcular a loss em float32, desligando o autocast por conta própria."""
+    """Take one optimization step. On CUDA, `compute_loss` runs under bf16 autocast.
+
+    `compute_loss` must disable autocast for its own float32 loss calculation.
+    """
     batch = to_device(batch, device)
     with torch.autocast("cuda", dtype=torch.bfloat16, enabled=torch.device(device).type == "cuda"):
         loss = compute_loss(batch, backbone, projector)
-    assert loss.dtype == torch.float32, f"a loss deve ser float32, veio {loss.dtype}"
+    assert loss.dtype == torch.float32, f"Expected a float32 loss, got {loss.dtype}"
     loss.backward()
     opt.step()
     sch.step()
@@ -57,8 +59,11 @@ def train_step(batch, backbone, projector, compute_loss, opt, sch, device) -> to
 
 
 def run_diagnostics(backbone, device, num_workers: int = NUM_WORKERS) -> dict[str, float]:
-    """Diagnósticos do backbone atual: ajuste em train, consulta em val (sem cache de features:
-    pesos intermediários não têm identidade). Devolve o backbone em `train()`."""
+    """Fit diagnostics on the training split and query the validation split.
+
+    Extract features fresh because intermediate weights have no cache identity.
+    Restore the backbone to training mode afterward.
+    """
     try:
         x_fit, y_fit = extract_features(backbone, supervised_loader("train", num_workers=num_workers), device)
         x_query, y_query = extract_features(backbone, supervised_loader("val", num_workers=num_workers), device)
@@ -69,7 +74,7 @@ def run_diagnostics(backbone, device, num_workers: int = NUM_WORKERS) -> dict[st
 
 
 def _all_finite(*modules) -> bool:
-    """Todos os pesos e buffers de ponto flutuante dos módulos são finitos."""
+    """Return whether all floating-point weights and buffers in the modules are finite."""
     return all(torch.isfinite(t).all() for m in modules for t in m.state_dict().values() if t.is_floating_point())
 
 
@@ -88,24 +93,27 @@ def _set_rng_state(rng: dict) -> None:
 
 
 def train_loop(a, run_dir, backbone, projector, loader, compute_loss, diagnostics_fn=None, device=None) -> Path:
-    """Treina (ou retoma) o run em `run_dir` e devolve a pasta. Tudo o que o run precisa para continuar
-    igual a um treino contínuo vai em `last.pt` ao fim de cada época. Uma loss não finita levanta
-    FloatingPointError ao fim da época (assim como pesos não finitos): `last.pt` continua sendo o da época anterior."""
-    diagnostics_fn = diagnostics_fn or run_diagnostics  # resolvido na chamada: monkeypatch de run_diagnostics vale
+    """Train or resume the run in `run_dir` and return that directory.
+
+    At the end of each epoch, `last.pt` saves the state needed to resume the run as if training
+    had continued uninterrupted. A non-finite loss or weight raises FloatingPointError and
+    leaves the previous checkpoint in place.
+    """
+    diagnostics_fn = diagnostics_fn or run_diagnostics  # Resolve at call time so tests can patch run_diagnostics.
     run_dir = Path(run_dir)
-    check_resumable(run_dir)  # recusa run concluído antes de mexer em qualquer coisa
+    check_resumable(run_dir)  # Reject finished runs before changing anything.
     device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
     backbone.to(device, memory_format=torch.channels_last)
     projector.to(device)
     opt = build_optimizer(list(backbone.parameters()) + list(projector.parameters()), a.lr, a.weight_decay)
-    steps_per_epoch = len(loader)  # o scheduler anda por passo: total e warmup também são em passos
+    steps_per_epoch = len(loader)  # The scheduler advances and tracks warmup and duration in steps.
     sch = build_scheduler(opt, a.epochs * steps_per_epoch, a.warmup_epochs * steps_per_epoch)
 
     start_epoch = 1
     if (run_dir / "last.pt").exists():
         last = load_last(run_dir)
         if last["epoch"] > a.epochs:
-            raise ValueError(f"last.pt está na época {last['epoch']}, além de epochs={a.epochs}")
+            raise ValueError(f"last.pt is at epoch {last['epoch']}, beyond epochs={a.epochs}")
         backbone.load_state_dict(last["backbone"])
         projector.load_state_dict(last["projector"])
         opt.load_state_dict(last["optimizer"])
@@ -115,21 +123,21 @@ def train_loop(a, run_dir, backbone, projector, loader, compute_loss, diagnostic
         start_epoch = last["epoch"] + 1
 
     logger = run_logger(run_dir)
-    writer = SummaryWriter(run_dir / "tb")  # antes de start_attempt: falha de preparo não deixa tentativa "running"
+    writer = SummaryWriter(run_dir / "tb")  # Set up the writer before recording a running attempt.
     attempt = start_attempt(run_dir, start_epoch)
-    logger.info("%s run %s a partir da época %d de %d (device %s)",
-                "retomando" if start_epoch > 1 else "iniciando", run_dir.name, start_epoch, a.epochs, device)
+    logger.info("%s run %s at epoch %d of %d (device %s)",
+                "Resuming" if start_epoch > 1 else "Starting", run_dir.name, start_epoch, a.epochs, device)
     try:
         for epoch in range(start_epoch, a.epochs + 1):
             t0 = time.time()
             backbone.train()
             projector.train()
-            loss_sum = torch.zeros((), device=device)  # acumula na GPU: sem sincronização por passo
+            loss_sum = torch.zeros((), device=device)  # Accumulate on the device to avoid synchronizing each step.
             for batch in loader:
                 loss_sum += train_step(batch, backbone, projector, compute_loss, opt, sch, device)
             loss = loss_sum.item() / steps_per_epoch
             if not math.isfinite(loss) or not _all_finite(backbone, projector):
-                raise FloatingPointError(f"loss ou pesos não finitos na época {epoch}: loss {loss}")
+                raise FloatingPointError(f"Non-finite loss or weights at epoch {epoch} (loss {loss})")
             time_s = time.time() - t0
 
             diag = {}
@@ -149,34 +157,38 @@ def train_loop(a, run_dir, backbone, projector, loader, compute_loss, diagnostic
                 "optimizer": opt.state_dict(), "scheduler": sch.state_dict(),
                 "loader_generator": loader.generator.get_state(), "rng": _rng_state(),
             })
-            logger.info("época %d/%d loss %.5f lr %.2e %.1fs %s", epoch, a.epochs, loss, row["lr"], time_s, diag or "")
+            logger.info("epoch %d/%d loss %.5f lr %.2e %.1fs %s", epoch, a.epochs, loss, row["lr"], time_s, diag or "")
         save_final(run_dir, {"backbone": backbone.state_dict(), "projector": projector.state_dict(),
                              "config": asdict(a), "run_id": run_dir.name, "epoch": a.epochs})
-    except BaseException as exc:  # inclui Ctrl-C: a tentativa fica registrada como falha e last.pt permanece
-        logger.exception("tentativa %d falhou", attempt)
+    except BaseException as exc:  # Record Ctrl-C as a failed attempt and keep last.pt.
+        logger.exception("Attempt %d failed", attempt)
         finish_attempt(run_dir, attempt, "failed", repr(exc))
         raise
     finally:
         writer.close()
     finish_attempt(run_dir, attempt, "finished")
-    logger.info("run concluído: %s", run_dir.name)
+    logger.info("Finished run %s", run_dir.name)
     return run_dir
 
 
 def run_training(a, run_dir, device=None) -> Path:
-    """Caminho único de B e C (usado por scripts/train.py e scripts/resume.py): só o `build` muda por método.
-    O device é resolvido aqui, antes do `build`, porque o professor de C é movido para ele ao ser criado.
-    Sem GPU o treino não roda (CPU não é comparável); um lock em config.json impede dois processos no mesmo run."""
-    from training import distill, vicreg  # aqui dentro: importar o loop não carrega transformers
+    """Train or resume B and C with a method-specific `build` function.
+
+    `scripts/train.py` and `scripts/resume.py` use this function. Resolve the device before
+    `build` so C can place the teacher there on creation. Command-line training requires a
+    GPU for comparable results. A lock on config.json prevents two processes from training
+    the same run.
+    """
+    from training import distill, vicreg  # Defer importing transformers until training begins.
     device = torch.device(device or "cuda")
     if device.type == "cuda" and not torch.cuda.is_available():
-        raise RuntimeError("sem GPU: treino em CPU não é comparável")
+        raise RuntimeError("No GPU available. CPU training would yield incomparable results.")
     run_dir = Path(run_dir)
     build = {"vicreg": vicreg.build, "distill": distill.build}[a.method]
-    with open(run_dir / "config.json", "rb") as lock:  # o kernel solta o lock se o processo morrer
+    with open(run_dir / "config.json", "rb") as lock:  # The kernel releases the lock if the process dies.
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise RuntimeError(f"outro processo já está treinando {run_dir}") from None
+            raise RuntimeError(f"Another process is already training {run_dir}") from None
         backbone, projector, loader, compute_loss = build(a, device)
         return train_loop(a, run_dir, backbone, projector, loader, compute_loss, device=device)
